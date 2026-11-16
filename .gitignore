@@ -1,0 +1,20 @@
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.synctex.gz
+# Python and Jupyter
+__pycache__/
+.ipynb_checkpoints/
+# Local page renders used for checking
+render_check/
+# Kept locally, not published: working notes, comments, first draft,
+# extracted literature text, and the local paths to the experiment data.
+lit_check/
+corrections.txt
+*.docx
+latex/COMMENTS_RESPONSE.md
+latex/figures/data_paths.json

@@ -1,0 +1,82 @@
+{
+  "_comment": "Copy to data_paths.json and fill in. experiment_dir holds the agent's results in Claude/ (summary/, eval/, logs/, history/) and the expert's in David/; other paths are relative to it.",
+  "experiment_dir": "<...>",
+  "tables": {
+    "strong": "<...>",
+    "moderate": "<...>",
+    "twinned": "<...>"
+  },
+  "flagged": [
+    [
+      "<...>",
+      0
+    ],
+    [
+      "<...>",
+      0
+    ],
+    [
+      "<...>",
+      0
+    ]
+  ],
+  "slice_cases": {
+    "moderate": {
+      "agent": "<...>",
+      "expert": "<...>",
+      "scan": "<...>"
+    },
+    "strong": {
+      "agent": "<...>",
+      "expert": "<...>",
+      "scan": "<...>"
+    },
+    "twinned": {
+      "agent": "<...>",
+      "expert": "<...>",
+      "scan": "<...>"
+    }
+  },
+  "low_state": "<...>",
+  "high_state": "<...>",
+  "hard_case": {
+    "low": "<...>",
+    "collapsed": "<...>",
+    "shared": "<...>",
+    "expert": "<...>"
+  },
+  "peak_inputs": {
+    "low": "<...>",
+    "high": "<...>"
+  },
+  "pattern_scan": "<...>",
+  "pattern_object": "<...>",
+  "free_support_scans": {
+    "strong": [
+      [
+        "<...>",
+        0
+      ]
+    ],
+    "moderate": [
+      [
+        "<...>",
+        0
+      ]
+    ],
+    "twinned_except": [
+      [
+        "<...>",
+        0
+      ]
+    ]
+  },
+  "_free_support_comment": "Scans phased with their own free support. For the strained particles these are the reference scans only (all other scans used a support taken from another scan of the same particle); for the twinned particle all scans except those listed under twinned_except.",
+  "unvalidated": [
+    [
+      "<...>",
+      0
+    ]
+  ],
+  "_unvalidated_comment": "Scans that the agent's final tables flag as smaller than the rest of their series (not validated)."
+}

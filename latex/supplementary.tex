@@ -1,0 +1,60 @@
+% Supplementary Information: figure, extended discussion and the record.
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{lmodern}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[super,sort&compress,comma]{natbib}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=space,justification=raggedright,singlelinecheck=false}
+% Let large figures sit near their first citation instead of at the end.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{2}
+\setcounter{totalnumber}{4}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[#1]}}
+
+\title{Supplementary Information for\\ ``From packages to skills: a supervised language-model agent reconstructs strained and twinned nanocrystals in Bragg coherent diffraction imaging''}
+\author{David Simonne and Ewen Bellec}
+\date{}
+
+\begin{document}
+\maketitle
+\onehalfspacing
+
+\section*{Supplementary Figure 1}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/figS1_strain_slices.pdf}
+\caption{\textbf{Central strain slices, expert (top) and agent (bottom).} Heterogeneous strain in a slice through the centre of mass perpendicular to the CXI $z$ axis, for one scan of each particle: moderately strained, strongly strained (in its most asymmetric state, $A=0.59$) and twinned. Each reconstruction is shown on its own voxel grid (expert 10--18~nm voxels, agent 10~nm). The low-amplitude gap between the two domains of the twinned particle is physical and was kept open in both analyses. The mean heterogeneous strain of the twinned particle is affected by the removal of a single phase ramp across the twin gap, which the agent has flagged as open in its recipe; the two analyses differ most there.}
+\end{figure}
+
+\section*{Supplementary Discussion}
+
+\paragraph{Techniques limited by software.}
+Bragg ptychography~\cite{chamard2015} and Bragg coherent modulation imaging~\cite{bcmi} extend coherent imaging to extended and highly strained crystals. Their reach is now set less by the instruments than by the effort needed to write and maintain reconstruction code for each geometry. The campaign described here suggests that this effort can be shared with agents. A new forward model, constraint or optimiser was written, tested on simulated data and run on measured data in hours. A student would need weeks, and a beamline would need a dedicated developer.
+
+\paragraph{How much the agent produces.}
+Over 18 days the agent wrote 2.1~TB of results, 89 scripts and seven notebooks that are also slide decks. It also made several dozen commits to local branches of the analysis packages. The expert's analysis of the same scans occupies 42~GB. Most of the agent's output was failed variants. They were kept until the logbook could point to the evidence for each decision, and were then deleted in a clean-up, after their small evidence files had been archived. No person can read code at this rate. Review of agent-written code by other agents, against tests owned by people, is the only arrangement we see that scales. Whether the volume falls once the methods settle into the packages is an open question, which we will answer by repeating the measurement on the next beamtime.
+
+\paragraph{The expert as the slow component.}
+The expert's messages fell from 18 on the first day to one or two a day after a week (main text, Fig.~2). The messages that changed the outcome were short statements of physics, each a few lines long, that had taken years of experience to acquire. This asymmetry is the strongest argument for writing such knowledge down: the agent can act on it, but other people can also read it.
+
+\paragraph{Open questions for the community.}
+Several questions are not settled by this work. Who reviews and versions shared skills, and how are they cited? How are the transcripts of expert supervision, which are valuable for training future models, kept in the public domain? How should a doctoral programme combine the speed that agents offer with the slow, hands-on learning that lets a student recognise when an agent is wrong? We would welcome a community discussion, for instance through a shared skill repository with a test set of known ground truth, on which any model, commercial, European or open-weight, can be scored.
+
+\section*{Supplementary Note 1: where the record is kept}
+The experiment folder holds the complete record of the analysis. \texttt{SCRIPTS/Claude/README.md} indexes the scripts, notebooks and literature notes. \texttt{SCRIPTS/Claude/RECIPE.md} holds the state, the lessons behind each step, the phasing strategies, the validation table and the decision tree. \texttt{SCRIPTS/Claude/particles.json} holds the per-particle decisions. \texttt{PROCESSED\_DATA/Claude/LOG.md} is the dated logbook. The five skills are published in the paper's repository, \url{https://github.com/DSimonne/AgentPaper} (folder \texttt{skills}); they may be updated, and the repository history records every change. The memory files and the other records will be deposited with the data \todo{repository}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+\end{document}

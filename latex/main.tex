@@ -1,0 +1,221 @@
+% Main manuscript. Article format: main text <= 3,500 words (without abstract,
+% Methods, references and legends), abstract <= 150 words, <= 6 display
+% items, about 50 references, unheaded introduction, Results and Methods with
+% topical subheadings, Discussion without subheadings.
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{lmodern}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{setspace}
+\usepackage{lineno}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage[super,sort&compress,comma]{natbib}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\usepackage{amsmath}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=space,justification=raggedright,singlelinecheck=false}
+% Let large figures sit near their first citation instead of at the end.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{2}
+\setcounter{totalnumber}{4}
+
+% Visible markers for what the authors still have to decide or check.
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[#1]}}
+
+\title{From packages to skills: a supervised language-model agent reconstructs strained and twinned nanocrystals in Bragg coherent diffraction imaging}
+\author{David Simonne\textsuperscript{1,2,*} and Ewen Bellec\textsuperscript{1}\\[4pt]
+\footnotesize \textsuperscript{1}ESRF, The European Synchrotron, 71 Avenue des Martyrs, 38000 Grenoble, France\\
+\footnotesize \textsuperscript{2}Materials in Extreme Environments Laboratory, Massachusetts Institute of Technology, Cambridge, MA 02139, USA\\
+\footnotesize \textsuperscript{*}Corresponding author \todo{e-mail}}
+\date{}
+
+\begin{document}
+\maketitle
+\onehalfspacing
+\linenumbers
+
+\begin{abstract}
+\noindent
+Bragg coherent diffraction imaging (BCDI) maps strain inside nanocrystals, but its phase retrieval depends on expert judgement. Here a language-model agent, supervised by a beamline scientist for 18 days, reconstructed, from raw frames, 43 scans of a twinned, a moderately strained and a strongly strained particle. We make three points. First, the agent's expertise was not written in advance; each expert correction became a logged rule, and the rules were condensed into skills, plain-text procedures wrapped around existing community packages. Second, where log-likelihood could not separate right from wrong objects, the agent wrote its own physical figures of merit, including a peak-asymmetry indicator of strain that picks the reference scan of each series. Third, its reconstructions agree with the expert's across the range of strain (median support overlap 0.97, strain correlation 0.96), and it caught a calibration error in the expert's analysis. We discuss consequences for reproducibility, training and ownership.
+\end{abstract}
+% Abstract: 150 words.
+
+% ---------------------------------------------------------------- Introduction
+Coherent X-ray imaging of crystals has always been limited by the coherent flux of the source and by the time experts can spend on the analysis. Fourth-generation storage rings have relieved the first~\cite{richard2023}, and the second has become the bottleneck. A Bragg coherent diffraction imaging (BCDI) measurement records the three-dimensional intensity around one Bragg reflection of a single crystal, and the image, whose phase is the projection of the displacement field on the scattering vector, is recovered by iterative phase retrieval~\cite{robinson2009,pfeifer2006,miao1999}. The algorithms are well established~\cite{fienup1982,luke2005,marchesini2003} and run in minutes on graphics processors~\cite{pynx}; choosing what to run is the hard part. The support, the starting guess, the masking of detector gaps and neighbouring crystals, the partial-coherence model~\cite{clark2012} and the selection of candidates all interact, and strongly strained crystals, whose Bragg peaks lose their centrosymmetry~\cite{minkevich2008,huang2011}, are where the usual recipes fail. Failures are recognised by eye, from slices that a trained person has learned to read, and much of what is measured at a beamtime is never analysed.
+
+The community has answered this with software. PyNX provides GPU operators for coherent imaging~\cite{pynx}, the bcdi package~\cite{bcdi} and then cdiutils~\cite{cdiutils} chain the analysis from detector frames to strain, and Gwaihir puts these tools behind a graphical interface so that newcomers can learn the workflow and keep a reproducible record of it~\cite[p.~2]{gwaihir}. Neural networks predict objects from diffraction patterns~\cite{cherukara2018,yao2022,masto2025cnn}, and ConvexAD encodes the faceted shape of a crystal in a differentiable model~\cite{masto2026convexad}. Newer techniques such as Bragg coherent modulation imaging~\cite{bcmi} and Bragg ptychography~\cite{chamard2015} are now limited less by the measurement than by the code they need. Each package was written by a few people, often during a doctoral thesis, and each still needs an expert to choose parameters and judge the result.
+
+Language-model agents act on that remaining step. They run software, read numbers and images, and decide what to do next. At light sources they have operated an X-ray nanoprobe with human feedback~\cite{vriza2025}, focused and searched with vision-language models~\cite{du2026eaa}, and run multistage accelerator experiments~\cite{hellert2025}. Deployment strategies across a facility have also been described~\cite{du2026deploy}. In coherent imaging, agents have automated ptychographic reconstruction~\cite{yin2024pear} and evolved its regularisers~\cite{yin2026evolve}. Two ways of giving agents experience have emerged. In the first, the instructions an operator gives are stored as memories that the agent can retrieve in later sessions~\cite{vriza2025}. In the second, procedural knowledge is packaged as skills: folders of instructions and scripts that the agent reads only when a task needs them~\cite{anthropic2025skills}. Libraries of such skills now exist for the sciences~\cite{kassis2026skills,deng2026atomistic}. The largest was written mostly by its authors from language-model drafts and reports no task-level evaluation~\cite[Sections~2 and~6]{kassis2026skills}. A facility-wide deployment proposes that agents update skills from logged sessions after review by scientists, but presents its evaluation measures as proposed rather than measured~\cite[Sections~3.2.4 and~5]{du2026deploy}.
+
+Here we follow that lifecycle through a complete inverse-problem analysis and measure the apprenticeship behind it, and the paper makes three points. First, the skills were not written in advance. Every correction made by the expert was logged, turned into a rule and tested against the data, and at the end the rules were condensed into skills, each a thin layer over a package that the community had already written, so that the expert's judgement is stored next to the code it steers. Second, where the standard figures of merit could not tell a right object from a wrong one, the agent wrote its own, each tied to a physical expectation. Third, the agent's work is compared scan by scan with the expert's on three particles that span a range of strain, including scans where the expert's reference is in question. We then discuss what follows for a small field once analysis code is cheap to write and expertise can be written down.
+
+% --------------------------------------------------------------------- Results
+\section*{Results}
+
+\subsection*{The particles and what strained means}
+The data come from a BCDI experiment on dewetted particles of different types, each measured repeatedly while its environment was changed. Figure~\ref{fig:schematic}a--d shows one measured Bragg peak and the particle reconstructed from it. We use the 43 rocking scans of three particles, which the expert had also analysed, and name them by what matters for phase retrieval: a twinned particle (18 scans), a moderately strained particle (11 scans) and a strongly strained particle (14 scans).
+
+Strained has an operational meaning here, which the agent developed to choose how each series is phased. Inhomogeneous strain breaks the centrosymmetry of a Bragg peak~\cite[p.~1]{minkevich2008}. To a good approximation, the symmetric part of the intensity comes from the shape of the crystal and the antisymmetric part from the phase~\cite[p.~1]{huang2011}. Before any phasing, the agent therefore measures a peak asymmetry index $A=\sum|I-I_\mathrm{r}|/\sum(I+I_\mathrm{r})$, where $I_\mathrm{r}$ is the intensity inverted through the centre of mass of the peak. The index varies within each particle as its environment changes, from 0.25 to 0.59 for the strongly strained particle and from 0.27 to 0.50 for the moderately strained one, so that each series covers a range of strain (Fig.~\ref{fig:fom}c). Over the 25 scans of the two strained particles it correlates with the root-mean-square heterogeneous strain of the final objects (Spearman 0.53, $p=0.006$), which ranges from 0.011 to 0.026\%. The index does not by itself say whether a free support will succeed. Its use is to rank the scans of a series: the agent phases the least asymmetric one with a free support, checks it, and gives the convex hull of that object to the other scans, which assumes, as the expert judged for these environments, that the particle keeps its shape. Strain also shrinks the data autocorrelation along the rocking axis (41 voxels in the least asymmetric state, 29--37 in the most asymmetric ones, about 58 for the object), so a starting support sized from the data is too small precisely when the strain is high. The index has to be read with care. A twin domain scattering elsewhere in reciprocal space, or the peak of a neighbouring crystal, also breaks the symmetry. This is why most scans of the twinned particle reach $A=0.55$--0.65 and still reconstruct with a free support; its three scans above 0.86 also contain a neighbouring particle's peak and needed a support from a later scan.
+
+The agent was Claude (Opus 5.5) running in Claude Code on the login node of the ESRF cluster. It submitted phase retrieval to GPU nodes through Slurm and was given standing permission to write only in its own folders of the experiment (Methods). The expert's results were available for comparison but, after the first day, never as input. The work spanned 18 days, numbered Day 1 to Day 18 below, in six sessions. In that time, which includes work on two further particles not discussed here, the agent's cluster jobs left 3,232 Slurm log files, and the agent examined 146 rendered images, wrote 2.1~TB of results (against 42~GB for the expert's analysis of the same scans) and kept a 1,032-line logbook.
+
+\subsection*{Each package becomes a skill}
+The agent did not receive a new pipeline. It started from the group's own code (Table~\ref{tab:skills}) and ended the campaign with a set of skills describing when and how to use it (Fig.~\ref{fig:schematic}). Each skill is a short Markdown file whose first lines say when it applies (161 lines for all five); the rest is read only when the task matches. One skill describes the whole workflow and the points at which the expert reviews notebooks; the four others cover the steps where judgement matters most: removing a neighbouring particle's Bragg peak by clustering, ConvexAD as an independent size estimate, the choice of the surface, and facet indexing.
+
+The skills were the last stage of a chain that began with the expert's comments, which were written to the logbook and condensed into a recipe file and memory entries. The agent worked from these during the campaign; the five skills were written from them on Days 5 to 10, at the expert's request, and first invoked on another experiment, a use not evaluated here. The code in the packages states what an operation does. The skill states when it should be used, what to check afterwards and which particle it failed on.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{\textbf{From packages to skills.} The community packages the agent used, the skill that now carries the judgement around each one, and the code the agent added. Package additions were committed to local branches of the expert's repositories and not pushed (Methods).}
+\label{tab:skills}
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}X p{2.7cm}X@{}}
+\toprule
+Package & What it provides & Skill & What the agent added \\
+\midrule
+PyNX~\cite{pynx} & GPU operators for phase retrieval and mode decomposition & bcdi-workflow (phasing step) & Two operators, a phase-preserving modulus smoothing and a support floor \\
+cdiutils~\cite{cdiutils} & Beamline loaders, pipeline from frames to strain, facet analysis & bcdi-workflow, bcdi-surface, bcdi-facet-analysis & Coarse-to-fine and genetic phasing, bounded supports, phase-retrieval transfer function, depth profiles, facet density analysis, phase-vortex detection \\
+bcdi~\cite{bcdi}, Gwaihir~\cite{gwaihir} & Earlier pipeline and its graphical interface & none (read for conventions) & None \\
+alienclustering~\cite{alienclustering} & DBSCAN removal of parasitic Bragg peaks & bcdi-alien-clustering & Method moved into cdiutils \\
+ConvexAD~\cite{masto2026convexad} & Gradient-based phase retrieval with a convex polyhedral support & bcdi-convexad & None (called as it is) \\
+cdi\_dislo~\cite{cdidislo} & Dislocation and automatic-differentiation tools & bcdi-workflow (defects) & Read and compared, not used \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_schematic.pdf}
+\caption{\textbf{A Bragg peak, the particle reconstructed from it, and the supervised loop.} \textbf{a}, Three orthogonal planes of the log intensity through the Bragg peak of the strongly strained particle in its least asymmetric state ($A=0.25$), in reciprocal space, with $\Delta q$ measured from the peak maximum in nm$^{-1}$ ($z$ vertical); intensities below about 30 counts are transparent. \textbf{b},\textbf{c}, Two of these planes, showing the thickness fringes and the facet streaks, the strongest along $q_z$. \textbf{d}, Surface of the particle that the agent reconstructed from these data, coloured by heterogeneous strain. \textbf{e}, the community's packages are wrapped by five skills, written from the agent's rules at the end of the campaign and read when a task matches. The agent runs the analysis on the cluster, loops back to phasing with a new strategy when its own figures of merit reject a result, and reports in notebooks that are also slide decks. The expert's review produces rules in the logbook, the recipe and the memory files, which were finally condensed into skills.}
+\label{fig:schematic}
+\end{figure}
+
+\subsection*{A supervised apprenticeship}
+The agent was not handed a clean procedure. It learned one, and the learning is recorded in its logbook, its recipe file and its memory (Methods). Figure~\ref{fig:learning} and Table~\ref{tab:learning} summarise the process. On the first day the expert sent 18 messages. After the first week the agent ran for days with one or two messages a day, while it kept launching hundreds of jobs (Fig.~\ref{fig:learning}a,b).
+
+The first lessons were about conduct rather than physics. Within hours the agent had seeded its phasing with the expert's supports, filled the shared GPU partition and run analyses on the login node. Each was corrected once, written down as a rule with its reason, and not repeated. The rule that mattered most for this paper came on the first evening: the expert's results could inspire the agent but never enter its workflow, because the workflow is meant for data that nobody has analysed yet. From that point the agent's reconstructions are its own.
+
+The physics came next, as short remarks that the agent turned into tests. The particles are dewetted and Winterbottom-shaped, so their large interface facet lies at the bottom. The agent converted this into a rule for resolving the twin-image ambiguity and found it consistent with 40 of the expert's 41 reconstructions. The supports of faceted particles must stay convex, which became a convex-hull constraint and the support solidity used below. An asymmetric Bragg peak means strong strain, which led to a box initialisation and the peak asymmetry index $A$. A twin boundary is a real gap in the amplitude and must not be closed. And a rule calibrated on one particle is not a rule for another.
+
+The validated fraction followed these lessons (Fig.~\ref{fig:learning}c). One fixed recipe, the expert's operator sequence without his per-scan supports and thresholds, matched him on only 6 of 32 scans. The agent's independent recipe solved the 15 well-sampled scans of the twinned particle on the first evening. On the strongly strained particle it produced compact objects that passed every standard check and were about four times too small. The answer came from the literature the expert asked it to read and from his observation that shrink-wrap erodes a support taken from a less strained state. The agent phased the least asymmetric scan of each series, kept the convex hull of that object fixed for the more strained scans, and raised the two strained particles to 19 of 25 scans by the third day. Clustering out a neighbouring particle's peak, a procedure the expert pointed it to and that it then wrapped as a skill, completed the twinned particle. By Day 6 the agent had validated 22 of the 25 scans of the strained particles, flagging the other three as smaller than the rest of their series, and all 18 scans of the twinned one.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.58\textwidth]{figures/fig2_learning_curve.pdf}
+\caption{\textbf{Learning curve.} \textbf{a}, The expert's messages per day, without duplicates, images or one-word pings, grouped by keyword into physics, method, norms (data use, resources, code placement), reporting and status. The grouping was done by keyword (Methods). \textbf{b}, Cluster jobs launched by the agent per day. \textbf{c}, Fraction of scans validated, from the counts recorded in the agent's logbook. The first point is the agreement with the expert ($R<0.25$) of one fixed recipe applied to 32 scans; later points count the scans that pass the agent's validation, whose rules tightened over time (Day 3, strict rules: 19 of 25 strained scans; Day 6, rules of the final lists: 22 of 25).}
+\label{fig:learning}
+\end{figure}
+
+\begin{table}[!tbp]
+\centering\small
+\caption{\textbf{What the expert said and what the agent wrote down.} Selected interventions in chronological order, summarised from the session transcripts, with the rule the agent recorded and its measured consequence (logbook entries).}
+\label{tab:learning}
+\begin{tabularx}{\textwidth}{@{}p{1.3cm}p{4.6cm}X@{}}
+\toprule
+Day & Expert input & Rule recorded and consequence \\
+\midrule
+Day 1 & The expert's reconstruction is better: homogeneous amplitude, clear facets and twin boundary & Ablation of the recipe: the run-selection criterion alone made the difference; never select on log-likelihood alone. First twinned scan reproduced ($R=0.17$). \\
+Day 1 & Own recipes only; the expert's supports are for evaluation & A fixed recipe matched 6 of 32 scans, so recipes must adapt to the data. \\
+Day 1 & Dewetted particles have their large interface facet at the bottom & Flip rule from the bottom-to-top area ratio; consistent with 40 of 41 expert reconstructions. \\
+Day 1 & Faceted particles need a convex support; watch for shrink-wrap eroding it & Convex-hull support and support solidity; collapsed results 0.63--0.75, correct ones 0.88--0.99. \\
+Day 2 & Check whether stacked sheets are twin lamellae in the fringes & Autocorrelation test along the stacking direction: the sheets are a phasing artefact. \\
+Day 2 & Start from a box when the peak is not centrosymmetric; read the literature & Peak asymmetry index $A$; support shared along a series; 19 of 25 strained scans validated. \\
+Days 3--4 & A twin gap is physical; no rule carries over from one particle to another & Surface and thresholds chosen per particle; the twin gap is never filled. \\
+Day 5 & Remove the neighbouring particle's peak by clustering and keep the method as a skill & Skill bcdi-alien-clustering; twinned particle 18 of 18 validated. \\
+Day 15 & Small methods go into cdiutils, clean packages stay separate & Phasing variants moved into cdiutils methods with tests; ConvexAD called as a separate package. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Comparison with the expert}
+Figure~\ref{fig:comparison} compares the agent's final reconstructions with the expert's in the laboratory frame, scan by scan, using the overlap of the supports (Dice coefficient) and the voxel-wise correlation of the heterogeneous strain. On the 40 scans where both results can be compared, the median Dice coefficient is 0.97 (minimum 0.84) and the median strain correlation 0.96 (minimum 0.77), as over all 43. The root-mean-square strain agrees within a factor of 0.82 to 1.20 (median ratio 1.03). The agreement holds across the range of strain: on the most asymmetric states of the strongly strained particle ($A=0.55$--0.59), the Dice coefficients are 0.89 and 0.91 and the strain correlations 0.92 and 0.90. The three scans that the agent did not validate are included and marked (Fig.~\ref{fig:comparison}a). Central slices of one scan of each particle are shown in Supplementary Fig.~1.
+
+This is not a blind test, and three caveats apply. First, the expert's results were the feedback against which the agent's methods were developed, and several thresholds, such as the solidity limit and the surface level, were calibrated against them or reviewed by the expert, although his results never entered a reconstruction. Second, on the scans phased with a support shared along the series, the agent's internal checks are high by construction. Third, the expert is not ground truth. The agent noticed that early data files carry a placeholder detector distance, which the expert's analysis of one scan of the strongly strained particle had used, giving a lattice parameter 0.2\% smaller than for the other scans; this is the kind of check an agent can make quickly on every scan. Three scans are left out of the statistics and marked in Fig.~\ref{fig:comparison}a: that scan, and two scans of the twinned particle whose two reconstructions differ in volume by a factor of 20--30.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_agent_vs_expert.pdf}
+\caption{\textbf{Agent against expert across three particles.} \textbf{a}, Support overlap (Dice, filled) and heterogeneous-strain correlation (open) between the agent's and the expert's reconstructions in the laboratory frame, for all 43 scans, sorted within each particle and labelled by what distinguishes it. Crosses mark the three scans left out of the statistics and grey bars the three scans the agent did not validate (text). The dashed line is 0.85. \textbf{b}, Root-mean-square heterogeneous strain, agent against expert, for the 40 comparable scans. \textbf{c}, Distribution of the strain correlation over the same scans.}
+\label{fig:comparison}
+\end{figure}
+
+\subsection*{A strained case the agent struggled with}
+The scan that cost the agent the most effort is the most asymmetric state of the strongly strained particle ($A=0.59$), whose Bragg peak has lost the concentric fringes of its least asymmetric state (Fig.~\ref{fig:fom}a,b). In that less asymmetric state a free support reconstructs the particle directly (Fig.~\ref{fig:fom}d,h). In the asymmetric state the same recipe, even with a box start and a convex support, converged run after run to an object whose amplitude is concentrated in the centre and fades where the lattice is most distorted (Fig.~\ref{fig:fom}e). Cut at the same amplitude level as the correct reconstruction, its support holds about 29,000 voxels against 85,000, and the compressed region along the interface is missing from the strain map (Fig.~\ref{fig:fom}i). This is the known failure of iterative phase retrieval on crystals whose phase spans more than $\pm\pi/2$, where amplitude and phase are no longer both recovered~\cite[pp.~1--2]{newton2010}: the correct reconstructions of this state span more than 8~rad of phase inside the particle, the collapsed object 2.6~rad. Shrink-wrap then removes the weak, strained voxels from the support, and later iterations cannot bring them back. After more than a dozen failed variants, the agent turned to the particle's own history. It phased the least asymmetric state, kept the convex hull of that object fixed as the support of the asymmetric one, and ran 200 starts, because only a fraction of runs converge inside a fixed support. The result recovers the full particle and the compressed region (Fig.~\ref{fig:fom}f,j) and agrees with the expert's reconstruction ($R=0.39$; Fig.~\ref{fig:fom}g,k). The agent's own series check still flags the final object of this scan as smaller than the rest of its series, so it remains unvalidated.
+
+\subsection*{Figures of merit written by the agent}
+The collapsed object of Fig.~\ref{fig:fom}e is also why the agent stopped trusting the usual figures of merit, the free log-likelihood~\cite{favrenicolin2020} and the weight of the first mode. Correct and collapsed objects of the most asymmetric states fit the measured intensity equally well (log-likelihoods of 64.5--68.9 and 66.3--69.0 million), and on these two scans the free log-likelihood of a run is uncorrelated with its distance to the expert's object (Spearman $-0.08$ and $-0.03$), against a weak correlation (0.32) on the least asymmetric scan (Fig.~\ref{fig:fom}l). The agent therefore wrote its own criteria, each tied to a physical expectation. The size of the support turned out to be decisive, since every run below 35,000 voxels was wrong (Fig.~\ref{fig:fom}m). Its solidity, the ratio of the support to its convex hull, is low for the carved and layered objects that shrink-wrap produces on faceted particles. An object that is too small also fails a comparison between its own autocorrelation and that of the data along each axis. Where a particle keeps its shape between environments, which depends on the environment and was the expert's call here, the overlap of shapes along a series is a further check, and the asymmetry index picks the reference scan of each series before phasing (Fig.~\ref{fig:fom}c). These criteria are one-sided. A low solidity means a wrong object, but a high solidity does not prove a right one, and the agent recorded the counter-example that taught it this.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/fig4_figures_of_merit.pdf}
+\caption{\textbf{A strained case the agent struggled with, and the figures of merit it led to.} \textbf{a},\textbf{b}, Log intensity of the Bragg peak of the strongly strained particle in the plane of the rocking angle, in its least ($A=0.25$) and most ($A=0.59$) asymmetric states. \textbf{c}, Peak asymmetry index $A$ of every final scan, with the strategy that solved it: the scan's own free support (filled) or a support taken from another scan of the same particle (open). \textbf{d}--\textbf{g}, Normalised amplitude and \textbf{h}--\textbf{k}, heterogeneous strain, in a slice through the centre of mass with the same field of view: the least asymmetric state with a free support (d,h); the most asymmetric state with a free support, which collapsed (e,i); the same state with the convex hull of the first object kept fixed as support and 200 starts (f,j); and the expert's reconstruction of that state (g,k). The agent's objects are cut at 0.20 of their maximum amplitude, the level at which the correct one has the volume of the expert's; the automatic level, 0.45, cut its weak, strained edge. \textbf{l}, Free log-likelihood, normalised by its median for each scan, against the distance $R$ between each phasing run and the expert's object, for runs on the least asymmetric state and on the two most asymmetric states ($A=0.55$ and 0.59); $R\approx1$ is an unrelated object. \textbf{m}, Same runs against the size of their support; the grey band is the size of the expert's object.}
+\label{fig:fom}
+\end{figure}
+
+\subsection*{Trying every route to the phase}
+On the same scans and under the same validation, the agent tried shrink-wrap from the data autocorrelation, box starts, convex supports, support floors and ceilings, modulus homogenisation, a new phase-preserving smoothing operator, self-seeding, shared supports, upsampling~\cite{maddali2019}, genetic and coarse-to-fine phasing, and ConvexAD~\cite{masto2026convexad}. It wrote 89 experiment scripts (6,366 lines) and 55 commits to local branches of cdiutils and four to PyNX, with unit tests, for the expert to review. Most of the 166 variants failed, and the logbook says why. ConvexAD (TensorFlow port) undersized the most strained objects in the agent's hands, so it served as a size estimate, a result to set against the high-strain advantage its authors report~\cite{masto2026convexad}.
+
+% ------------------------------------------------------------------ Discussion
+\section*{Discussion}
+The agent did not replace the physics: every reconstruction it kept is the output of a standard algorithm constrained by the measured intensity. What changed is who carries the judgement from one scan to the next, how many scans it reaches, and whether it leaves a record. Every scan of the three particles was reconstructed, and the record caught a calibration error that is easy to miss by hand. Every step checked by eye here, such as centring a Bragg peak, judging a support or recognising a twin, was done by an agent that reads images; beamline alignment and the choice of the next measurement are of the same kind, and agents already operate instruments~\cite{vriza2025,du2026eaa,hellert2025}. The same agent could set up forward simulations, such as lattice relaxation with LAMMPS~\cite{thompson2022}, and compare them with a measured displacement field.
+
+What separates this work from skill libraries written in advance~\cite{kassis2026skills,deng2026atomistic} and from the proposal to update skills from logged sessions~\cite{du2026deploy} is that the apprenticeship behind the skills was run on a real analysis and measured. A skill is the residue of supervised experience, sitting on code the community already maintains. This suggests a division of labour: the packages remain separate, versioned and tested, increasingly maintained by agents, while a shared set of skills, readable by any person or model, carries the judgement about when and how to use them. Gwaihir aimed to make BCDI analysis accessible to newcomers and reproducible~\cite[p.~2]{gwaihir}; a graphical interface reached that aim one user at a time, whereas a skill can be versioned, cited and executed across groups. A pipeline package is now, in effect, a skill, and reproducibility, which surveys find wanting~\cite{baker2016}, depends on publishing skills, logbook and data with the paper.
+
+Two changes in scale come with this. In 18 days the agent produced more code than the expert could read, so review can only be partly automated; whether this volume is transitional, before the packages absorb the methods, or permanent, we cannot yet say. The safeguard we rely on is physical rather than stylistic: a test against a simulated crystal of known displacement field, owned by people. The transcript of an expert correcting an agent is itself valuable training material. Raw data from public facilities are released after an embargo, and open corpora of annotated reconstructions are the surest protection against any single company profiting alone from them. Whether European and open-weight models can run the same skills is an experiment we have not done; it would show whether a field owns its expertise or rents it. What keeps the companies that build these models from running scientific programmes of their own is, for now, the samples, the beamtime and the questions.
+
+The study has clear limits. It involves one expert, one experiment and one run of one agent, and it is not blind, since the expert's results guided the development of the agent's methods. The skills were written at the end of the campaign and have yet to be evaluated on new data, by other groups or with other models.
+
+The roles in a research group change accordingly. A model that has read more papers and can write more code than any member of a group is now available to all of them, yet the decisions that shaped this work came from the expert: that the analysis must be independent, that a twin gap is physical, that faceted particles have convex supports. Without them the agent would have published well-scoring objects four times too small. A doctoral student who has never reconstructed by hand cannot give such corrections, so learning the technique remains essential, as pilots still practise the manoeuvres their aircraft perform automatically. Agents can now write protocols and reduce and analyse data. This does not reduce the scientist to an executant but pushes them towards what cannot be written down in advance: choosing the sample and the question, and noticing that a result is wrong.
+
+% --------------------------------------------------------------------- Methods
+\section*{Methods}
+
+\subsection*{Agent and harness}
+The agent was Claude Opus 5.5 (model identifier recorded in every turn of the session transcripts) in Claude Code, run in a terminal multiplexer on the login node of the ESRF cluster so that sessions survived disconnection. Its tools were a shell, file reading (including rendered images) and editing, and Slurm submission. Phase retrieval ran on GPU nodes and all other computation on CPU nodes. From Day 16, at the expert's request, a second model was consulted as an advisor \todo{model and version}. Across six sessions the agent produced 1,966 model turns and 2.0 million output tokens.
+
+\subsection*{Supervision and rules of conduct}
+The rules agreed with the expert are kept in nine memory files and in the header of the logbook. The agent writes only in \texttt{PROCESSED\_DATA/Claude} and \texttt{SCRIPTS/Claude} of the experiment. Raw data and the expert's results are read-only, and the expert's results are used for evaluation only. Package changes are committed to local branches of the expert's repositories and never pushed. At most four GPUs are used, including the expert's own sessions. Every session appends a dated entry with job identifiers, results, decisions and next steps to \texttt{LOG.md}. The procedure itself is kept in \texttt{SCRIPTS/Claude/RECIPE.md} (205 lines: diagnosis, phasing strategies, validation and decision tree) and \texttt{README.md}, and the five skills in the paper's repository (Code availability). The expert reviewed the analysis through notebooks that are also RISE slide decks, one per particle plus a diagnosis notebook, and replied in the session.
+
+\subsection*{Learning-curve data}
+The expert's messages were extracted from the six session transcripts. Exact duplicates, image-only messages, interruptions, system notices and one-word status requests were removed, leaving 66 messages. Each was assigned by keyword to physics, method, norms, reporting or status (\texttt{data/supervision\_log.csv}), \todo{the assignment still has to be checked by hand}. Cluster jobs were counted from the Slurm log files by date. The validated fractions are the counts written in the logbook at each milestone.
+
+\subsection*{Phasing and validation}
+The default phasing used 400 cycles of hybrid input--output, 1,000 of relaxed averaged alternating reflections and 300 of error reduction, with shrink-wrap updates every 20 cycles at a threshold drawn per run between 0.15 and 0.30, a point-spread function refined from the middle of the RAAR stage, and about 30 runs. Runs whose support touched the array edge or was smaller than half the median were rejected. The five best runs by mean-to-maximum amplitude ratio were combined by mode decomposition. For time series of strongly strained scans, the reference was the scan of lowest asymmetry, phased with a box start and a convex support. The convex hull of its mode, rescaled to each scan's sampling, was then kept fixed for the other scans of the series, with 200 runs, and results were also refined from their own mode and hull (RAAR and ER, support allowed to change above a floor two voxels inside the hull, 20 runs). The final version of each scan was chosen automatically from the agent's own numbers (validation, hull size, then the most uniform amplitude), never from the comparison with the expert; the one choice made by hand lowered the agreement with the expert (strain correlation 0.84 to 0.78). For the twinned particle the solidity limit was 0.80, since the twin gap lowers solidity. Scans containing a neighbouring particle's peak were first cleaned by DBSCAN clustering~\cite{alienclustering}, and the three scans of the twinned particle that could not be phased alone used the hull of a later scan of the same particle, mapped between detector distances through the transformation matrices of the two scans. A result was accepted if the first mode weight exceeded 0.95, the worst pairwise distance between the retained runs was below 0.35, the support solidity was at least 0.85, and its shape agreed with the rest of the particle's series. The surface threshold was chosen per particle and reviewed by the expert; for the twinned particle each domain was normalised to its own amplitude plateau and cut at 0.40 of it, so that the gap between domains stays open.
+
+\subsection*{Comparison with the expert}
+Both reconstructions were post-processed with cdiutils into the laboratory frame. The expert's support and heterogeneous strain were resampled by linear interpolation onto the agent's 10~nm grid, and the two supports were aligned by the translation that maximises their overlap (no rotation or axis reversal at this step; the twin orientation is fixed earlier by the flip rule). The Dice coefficient was computed on the supports, and the Pearson correlation and root-mean-square of the heterogeneous strain on their overlap. The distance $R$ between phasing runs and the expert's object (Fig.~\ref{fig:fom}) is that of the PyNX matching function after registration and twin resolution. The scripts that compute these numbers are in the experiment's \texttt{SCRIPTS/Claude/scripts}, and the tables in \texttt{PROCESSED\_DATA/Claude/summary}.
+
+\subsection*{Code and data counts}
+All activity counts (days, jobs, images, data volume, variants, scripts, commits, tokens and messages) cover the whole campaign, which also included two further particles not discussed here. Scripts and lines were counted in the final, cleaned \texttt{scripts} folder. Commits are those whose message or trailer names Claude, made during the campaign (Days 1 to 19), with duplicate subjects across branches counted once. Some cdiutils commits come from parallel sessions on other experiments in the same period \todo{D.S. to decide whether to restrict}.
+
+\subsection*{Use of AI in preparing this manuscript}
+Claude (Anthropic) drafted the manuscript from the authors' instructions, the logbook and the session transcripts, and produced the figures from the tables of the analysis. \todo{The authors checked every number against those tables and every reference against the publisher's or arXiv's record}, and they take full responsibility for the content. No language model is an author.
+
+% -------------------------------------------------------------- Statements
+\section*{Data availability}
+\todo{Raw data: facility data portal, after the embargo (DOI to add). Agent transcripts, logbook, recipe and memory files, and the result tables: deposit to add.}
+
+\section*{Code availability}
+The five BCDI skills are available at \url{https://github.com/DSimonne/AgentPaper} (folder \texttt{skills}) in the open Agent Skills format and under the MIT licence, so that other groups can download, use and adapt them with any compatible agent. The skills are working documents and may be updated after publication; the version described here is tagged in the repository \todo{tag at submission}, and later changes are recorded in its history. The same repository holds the figures of this paper, made by \texttt{figures/figures.ipynb} with the functions in \texttt{figures/paper\_figures.py}. PyNX, cdiutils, bcdi, alienclustering, ConvexAD and cdi\_dislo are open source. The agent's branches and experiment scripts will be deposited with the data \todo{repository}.
+
+\section*{Author contributions}
+D.S. designed the study, supervised the agent, analysed the results and wrote the manuscript. E.B. (ADA group, ESRF) provided technical support. Both authors reviewed the manuscript.
+
+\section*{Competing interests}
+\todo{State whether any author has a financial relationship with the provider of the model.}
+
+\section*{Acknowledgements}
+\todo{Beamtime, beamline staff, funding.}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}
