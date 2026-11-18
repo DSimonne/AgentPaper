@@ -733,6 +733,82 @@ def draw_schematic(ax):
             style="italic")
 
 
+def figure_hierarchy():
+    """Supplementary Fig. 2: how the record is organised across experiments.
+
+    Three columns: what every session reads (rules, memory, master
+    skills), what belongs to one experiment (its instruction file with
+    the parameters, its logbook, the users' copy of the skills) and the
+    shared code (one regression-tested repository, community packages).
+    Arrows show the copies and the reads between them. Drawn by hand: no
+    data are read.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure, also saved in this folder.
+    """
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 60)
+    ax.axis("off")
+    rule_colour = "#eeeeee"
+    skill_colour = "#fde0c5"
+    experiment_colour = "#e2f0d9"
+    code_colour = "#dbe9f6"
+
+    # Column titles
+    for x, title in ((16, "every session"), (50, "one experiment"),
+                     (84, "shared code")):
+        ax.text(x, 59, title, ha="center", va="top", fontsize=7,
+                fontweight="bold")
+
+    # Every session: rules, memory, master and published skills
+    box(ax, 4, 46, 24, 7, "instruction file of the scientist:\n"
+        "rules of conduct", rule_colour)
+    box(ax, 4, 34, 24, 7, "memory files:\nfacts and state of each project",
+        rule_colour)
+    box(ax, 4, 18, 24, 7, "master skills\n(version-controlled)",
+        skill_colour)
+    box(ax, 4, 3, 24, 7, "published copy of the skills\n(anonymised)",
+        skill_colour)
+
+    # One experiment: its instruction file, record and copy of the skills
+    box(ax, 37, 44, 26, 10, "experiment instruction file:\n"
+        "description for any user and\nparameters (detector, photon units,"
+        "\ncalibration, samples, compute)", experiment_colour, size=5.6)
+    box(ax, 37, 31, 26, 7, "logbook, recipe, results\n"
+        "(each with the code version)", experiment_colour)
+    box(ax, 37, 18, 26, 7, "users' copy of the skills\n(may be changed)",
+        skill_colour)
+
+    # Shared code: repository (regression-tested) and packages
+    box(ax, 72, 44, 24, 10, "one shared repository\n(no experiment values;\n"
+        "a stored scan per detector\nre-run before any change)",
+        code_colour, size=5.6)
+    box(ax, 72, 25, 24, 7, "community packages\n(cdiutils, PyNX, ...)",
+        code_colour)
+
+    # Reads, writes and copies between the levels
+    arrow(ax, (71.4, 50.5), (63.6, 50.5), "reads")
+    arrow(ax, (71.4, 46), (63.6, 35), "")
+    ax.text(69.5, 39, "writes", ha="center", fontsize=5.2, style="italic")
+    arrow(ax, (84, 43.4), (84, 32.6), "")
+    ax.text(89, 37.5, "matures\ninto", ha="center", fontsize=5.2,
+            style="italic")
+    arrow(ax, (28.6, 22.5), (36.4, 22.5), "")
+    ax.text(32.5, 26.5, "copied at\nset-up", ha="center", fontsize=5.2,
+            style="italic")
+    arrow(ax, (36.4, 18.6), (28.6, 18.6), "", curved=-0.4)
+    ax.text(32.5, 10.5, "compared at the end,\nlessons folded back\n"
+            "(not yet done)", ha="center", fontsize=5.2, style="italic")
+    arrow(ax, (16, 17.4), (16, 10.6), "")
+    ax.text(21, 13.5, "sanitised", ha="center", fontsize=5.2,
+            style="italic")
+    save(fig, "figS2_hierarchy")
+    return fig
+
+
 def comparison_numbers(table):
     """Numbers quoted in the text about the agent-expert comparison.
 
