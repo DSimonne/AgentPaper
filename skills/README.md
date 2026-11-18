@@ -17,6 +17,11 @@ yet evaluated on new data.
 | `bcdi-surface` | choosing the surface of a reconstruction per particle before any surface, facet or depth analysis |
 | `bcdi-facet-analysis` | finding and indexing facets from the density of surface normals, internal surfaces, symmetry and evolution through a series |
 
+A sixth skill, `pilot-id01` (specific to the ID01 beamline at the ESRF), was written later, while the agent assisted two
+beamtimes: finding particles in diffraction maps, aligning them and placing
+the detector, with the BLISS commands left for the scientist to run. It is not
+part of the analysis described in the paper.
+
 ## Using them
 
 With Claude Code, copy the folders into `~/.claude/skills/` (for all your

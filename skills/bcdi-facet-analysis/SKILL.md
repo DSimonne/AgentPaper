@@ -7,13 +7,13 @@ description: Final step of a BCDI analysis: find and index the facets of a cryst
 
 Only after the reconstructions pass QC and the surface is checked (bcdi-surface): facet values come from the outermost voxels.
 
-Code: `cdiutils.facetanalysis.FacetDensityAnalyser` (branch `devel-claude` of David's cdiutils until merged): `analyse()` on a reference scan, `from_reference()` for the others, `statistics()`, `scan_peaks()`, `summarise()`, `persistent_new_facets()` and the plotting methods. Tests: `tests/test_facet_density.py`. In the reference analysis the batch drivers are `facet_index_ref.py <p>` and `facet_series.py <p>` (run through `run_particle.sh <p> facets`), and `build_facet_notebook.py <p>` makes the notebook, which only calls class methods. The reference scan is `facet_reference` in `particles.json`.
+Code: `cdiutils.facetanalysis.FacetDensityAnalyser` (branch `facets` of David's cdiutils until merged into `dev`): `analyse()` on a reference scan, `from_reference()` for the others, `statistics()`, `scan_peaks()`, `summarise()`, `persistent_new_facets()` and the plotting methods. Tests: `tests/test_facet_density.py`. In the reference analysis the batch drivers are `facet_index_ref.py <p>` and `facet_series.py <p>` (run through `run_particle.sh <p> facets`), and `build_facet_notebook.py <p>` makes the notebook, which only calls class methods. The reference scan is `facet_reference` in `particles.json`.
 
 ## 1. Facets = peaks of the normal density (after FacetAnalyser)
 Grothausmann et al., Ultramicroscopy 122, 65 (2012): facets are peaks of the density of surface-normal orientations on the unit sphere ("Gaussian splat", PDF p. 4–5), so the number of facets comes from the data, not from a chosen cluster count.
 - Normals: gradient of the support smoothed over 1.5 voxels, outer voxel layer.
 - Density: von Mises–Fisher kernel, 3° wide, on a Fibonacci grid; peaks = local maxima with at least 60 voxels within 5°, 8° apart.
-- cdiutils `FacetAnalysisProcessor` (spectral clustering into a fixed number) was tried first: its automatic indices were 10–19° off on a twinned particle. Its bug fixes are on the `devel-claude` branch of cdiutils.
+- cdiutils `FacetAnalysisProcessor` (spectral clustering into a fixed number) was tried first: its automatic indices were 10–19° off on a twinned particle. Its bug fixes are on the cdiutils topic branches (split from the old devel-claude, tag `archive/devel-claude`).
 
 ## 2. Orientation
 - Top = the measured specular reflection: (111) → [111]; (200) → [100] ((100) is forbidden in fcc). Check |Q| against the d-spacing and the tilt of Q from the vertical.
