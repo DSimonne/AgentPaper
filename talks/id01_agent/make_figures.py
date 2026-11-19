@@ -173,8 +173,43 @@ def caustic_shift():
     )
 
 
+def crop(source, name, box=None):
+    """Copy a figure made elsewhere, cropped (fractions left, top, right, bottom) to drop titles naming data.
+
+    :param source: path of the original PNG
+    :param name: file name in figures/
+    :param box: optional crop as fractions of the width and height
+    :return: size of the saved image (pixels)
+    """
+    from PIL import Image
+
+    image = Image.open(source).convert("RGB")
+    if box:
+        width, height = image.size
+        image = image.crop((int(box[0] * width), int(box[1] * height), int(box[2] * width), int(box[3] * height)))
+    image.save(f"{OUT}/{name}")
+    return image.size
+
+
+def borrowed():
+    """Figures made elsewhere: the paper (BCDI), the commissioning logbook (BP), the in-house beamtime (SXDM)."""
+    paper = os.path.join(HERE, "..", "..", "latex", "figures")
+    bp = PATHS["bp_figures"]
+    sxdm = PATHS["sxdm_figures"]
+    print(crop(f"{paper}/figS1_strain_slices.png", "bcdi_strain_slices.png"))
+    print(crop(f"{paper}/fig1_schematic.png", "bcdi_loop.png", (0.03, 0.40, 1, 1)))
+    print(crop(f"{paper}/fig1_schematic.png", "bcdi_peak.png", (0, 0, 1, 0.385)))
+    print(crop(f"{paper}/figS2_hierarchy.png", "record_hierarchy.png"))
+    print(crop(f"{bp}/probe_caustic.png", "bp_probe_caustic.png"))
+    print(crop(f"{bp}/gallery_crystal1_step.png", "bp_overlap_series.png"))
+    print(crop(f"{sxdm}/{PATHS['sxdm_roi']}", "sxdm_roi.png", (0, 0.07, 1, 1)))
+    print(crop(f"{sxdm}/{PATHS['sxdm_nmf']}", "sxdm_nmf.png"))
+    print(crop(f"{sxdm}/{PATHS['sxdm_rsm']}", "sxdm_rsm.png", (0, 0.06, 0.74, 1)))
+
+
 if __name__ == "__main__":
     architecture()
     mosaic()
     caustic_shift()
+    borrowed()
     print(sorted(os.listdir(OUT)))

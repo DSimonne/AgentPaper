@@ -212,30 +212,32 @@ slide = content(
     "BCDI: the agent agrees with the expert",
     "43 scans of a twinned, a moderately strained and a strongly strained particle, phased from raw frames with "
     "PyNX and post-processed with cdiutils. The expert's results were never used as input, only for comparison "
-    "afterwards. Medians over the 40 comparable scans; the agreement holds on the most asymmetric peaks "
-    "(Dice 0.89 and 0.91). Not blind: the expert's results were the feedback while methods were developed.",
-    kicker="43 scans, three particles, reconstructed from raw frames, compared scan by scan",
+    "afterwards. The figure shows central slices of the heterogeneous strain, expert on top, agent below, one "
+    "scan per particle (paper, Supp. Fig. 1). Medians over the 40 comparable scans; the agreement holds on the "
+    "most asymmetric peaks (Dice 0.89 and 0.91). It also caught a detector-distance error in the expert's "
+    "analysis. Not blind: the expert's results were the feedback while the methods were developed.",
+    kicker="43 scans, three particles, from raw frames; top: expert, bottom: agent",
 )
 stats = [
-    ("0.97", "median support overlap (Dice), min 0.84"),
-    ("0.96", "median strain correlation, min 0.77"),
-    ("1.03", "median rms-strain ratio (0.82 to 1.20)"),
+    ("0.97", "median support overlap (Dice)"),
+    ("0.96", "median strain correlation"),
+    ("1.03", "median rms-strain ratio"),
 ]
 for k, (number, label) in enumerate(stats):
-    stat(slide, 0.6 + k * 4.1, 1.85, 3.85, 2.1, number, label)
-points(
+    rect(slide, 0.6, 1.85 + k * 1.35, 3.3, 1.2, TINT)
+    text(slide, 0.8, 1.9 + k * 1.35, 3.0, 0.7, number, size=32, color=AMBER, bold=True)
+    text(slide, 0.8, 2.55 + k * 1.35, 3.0, 0.5, label, size=15)
+text(
     slide,
     0.6,
-    4.35,
-    12.1,
-    0.62,
-    [
-        "It caught a calibration error in the expert's analysis (detector distance)",
-        "Where log-likelihood could not tell right from wrong objects, it wrote its own figures of merit",
-        "Not a blind test: the expert's results were the feedback while the methods were developed",
-    ],
-    size=18,
+    5.95,
+    3.4,
+    0.9,
+    "caught a detector-distance error in the expert's analysis",
+    size=15,
+    color=MUTED,
 )
+picture(slide, "bcdi_strain_slices.png", 4.3, 1.75, h=5.2)
 
 # 4 apprenticeship --------------------------------------------------------
 slide = content(
@@ -332,77 +334,206 @@ text(
     ],
 )
 
-# 6 layout --------------------------------------------------------------------
+# 6 Bragg ptychography ----------------------------------------------------------
 slide = content(
-    "One layout for every technique",
-    "Experiment-specific values live in one file per experiment; procedures in skills; computations in the "
-    "beamline packages with tests; a shared transition area for code not yet in a package. The same layout now "
-    "serves BCDI, Bragg ptychography and SXDM, so what one beamtime teaches reaches the next.",
-    kicker="experiment folder · shared toolkit · the beamline's packages",
+    "Bragg ptychography: what the commissioning data say",
+    "2025 commissioning data re-analysed with PyNX (probe) and braggptycho (3D Bragg ptychography). Left: the "
+    "probe reconstructed from a Siemens-star scan, its width along the propagation; the focus sits 340 um from "
+    "the star. Right: one crystal at increasing real overlap along the beam (label in the logbook / real): "
+    "below about 48 % the reconstruction shows stripes, holes and cut sides; above, quality plateaus "
+    "(FSC 0.66-0.79 against the reference, Dice >= 0.97). The step_mesh labels were wrong because it counts "
+    "points, not intervals. These rules are in the bp-acquisition and bp-reconstruction skills.",
+    kicker="probe from a Siemens star (PyNX)  ·  one crystal at increasing real overlap (braggptycho)",
 )
-picture(slide, "architecture.png", 0.6, 1.8, w=12.1)
+picture(slide, "bp_probe_caustic.png", 0.6, 1.8, w=4.6)
+picture(slide, "bp_overlap_series.png", 5.5, 1.8, w=7.2)
 points(
     slide,
     0.6,
-    5.55,
-    12.1,
-    0.6,
+    5.0,
+    4.7,
+    0.62,
     [
-        "Nothing experiment-specific in the code; every result records the code commits that produced it",
-        "Package changes: branch → tests → development branch → merge request upstream, from forks only",
+        "probe 170 × 163 nm, focus 340 µm from the star",
+        "quality plateaus above ~48 % real overlap",
+        "logbook overlap labels wrong for step_mesh (40 % → 7 %)",
     ],
-    size=18,
+    size=15,
+)
+text(
+    slide,
+    5.5,
+    5.45,
+    7.2,
+    1.2,
+    "titles: scan, overlap written in the logbook / real overlap along the beam",
+    size=14,
+    color=MUTED,
 )
 
-# 7 skills ----------------------------------------------------------------------
+# 7 organisation -----------------------------------------------------------------
 slide = content(
-    "Skills: the procedures, written down",
-    "A skill is a short text the agent reads when the situation matches: when to use it, the steps, what the "
-    "scientist reviews, the rules learnt on real data, and the notebook. They were written from the logged rules, "
-    "after the campaigns. Experiments get a copy; corrections made there are folded back into the master copy.",
-    kicker="when to use · steps · review points · rules learnt on real data · notebook",
+    "How the work is organised",
+    "Three levels. Every session reads the scientist's instruction file (rules of conduct: where to write, no "
+    "beamline control, cluster etiquette, citation standard) and memory files (facts and state of each project). "
+    "Each experiment has its own instruction file with every parameter, plus a logbook and recipe; results "
+    "record the code version. Code lives once, in a shared repository that matures into the community packages. "
+    "Skills are copied into each experiment so users' sessions have them; what users change is compared at the "
+    "end and folded back.",
+    kicker="every session · one experiment · shared code",
 )
-table(
-    slide,
-    0.6,
-    1.85,
-    [
-        ["Technique", "Skills", "Written from"],
-        ["BCDI", "5 + beamtime pilot", "the 18-day campaign"],
-        ["Bragg ptychography", "4", "2025 commissioning data"],
-        ["SXDM", "6", "one day of work + live beamtime"],
-    ],
-    [2.5, 2.1, 3.3],
-    size=18,
-    row_height=0.65,
-)
+picture(slide, "record_hierarchy.png", 0.6, 1.75, h=4.4)
 points(
     slide,
-    8.9,
-    1.85,
-    3.9,
-    0.7,
+    9.3,
+    1.9,
+    3.5,
+    1.05,
     [
-        "a master skill per technique",
-        "one skill per process",
-        "a copy in every experiment",
-        "corrections flow back",
+        "rules in one file, read by every session",
+        "parameters in the experiment, never in the code",
+        "code in one copy, with a regression test per detector",
+        "skills copied out, lessons folded back",
     ],
-    size=17,
+    size=16,
 )
 text(
     slide,
     0.6,
-    4.9,
+    6.3,
     12.1,
-    1.4,
-    "Skills alone are not new. What is new here is how they were obtained: a supervised apprenticeship, "
-    "every rule traceable to a correction and a test on data.",
-    size=18,
+    0.6,
+    "Same layout for BCDI, Bragg ptychography and SXDM: what one beamtime teaches reaches the next.",
+    size=17,
     color=MUTED,
 )
 
-# 8 SXDM ------------------------------------------------------------------------
+# 8 repository ---------------------------------------------------------------------
+slide = content(
+    "The shared repository",
+    "ClaudeID01 (private GitHub repository) is the transition area: every Python file not yet in a package, in "
+    "one copy shared by all experiments, organised by technique. Notebooks stay in the experiment folders and "
+    "import from it. When a module is stable it moves into the right package (cdiutils, sxdm, braggptycho) on a "
+    "branch and is deleted here. The docs (Sphinx) explain all of this to users.",
+    kicker="one copy of the code for all experiments; stable modules move into the packages",
+)
+tree = [
+    ("ClaudeID01/", 16, NAVY, True),
+    ("  experiment.py        reads the experiment's CLAUDE.md", 14, INK, False),
+    ("  experiment_template/ CLAUDE.md for a new experiment", 14, INK, False),
+    ("  skills/              16 master skills", 14, INK, False),
+    ("  bcdi/                BCDI steps, PyNX job templates", 14, INK, False),
+    ("  ptycho/              probe, reconstruct, compare", 14, INK, False),
+    ("  sxdm_campaign/       SXDM steps, 9 notebook templates", 14, INK, False),
+    ("  pilot/               maps, alignment, BLISS helpers", 14, INK, False),
+    ("  tests/regression.py  one stored scan per detector", 14, INK, False),
+    ("  docs/                Sphinx documentation for users", 14, INK, False),
+]
+rect(slide, 0.6, 1.85, 8.3, 3.6, TINT)
+box = text(slide, 0.85, 2.0, 7.9, 4.4, tree, space=4)
+for paragraph in box.text_frame.paragraphs:
+    for run in paragraph.runs:
+        run.font.name = "Courier New"
+text(
+    slide,
+    9.3,
+    1.85,
+    3.4,
+    4.6,
+    [
+        ("Rules", 20, NAVY, True),
+        ("one branch per change, tested, merged into the development branch", 16, INK, False),
+        ("push only to forks; the scientist opens merge requests", 16, INK, False),
+        ("ruff on every file, notebooks included", 16, INK, False),
+        ("docs updated in the same commit", 16, INK, False),
+    ],
+    space=10,
+)
+
+# 9 what a skill is ------------------------------------------------------------------
+slide = content(
+    "What a skill is",
+    "A skill is a Markdown file with a short description. The agent sees only the descriptions; when a task "
+    "matches one, it reads the whole file. Each skill has the steps with the command or notebook for each, what "
+    "the user reviews at each step, and the rules that came from real data, each with its reason. Here, an "
+    "excerpt of the SXDM one-reflection skill.",
+    kicker="a Markdown file: description (always visible) + procedure (read when the task matches)",
+)
+excerpt = [
+    ("name: sxdm-5d-reflection", 14, AMBER, True),
+    ("description: Analysis of one reflection of a 5D-SXDM series ...", 14, AMBER, False),
+    ("", 6, INK, False),
+    ("## Steps and review points", 15, NAVY, True),
+    ("1 Inventory   ...reflection <name> inventory", 13, INK, False),
+    ("2 Counter     candidate fluorescence counters", 13, INK, False),
+    ("3 Drift       shifts against scan, residuals", 13, INK, False),
+    ("4 Peak        summed frames, grown 3D peak", 13, INK, False),
+    ("5 q map       |q|, strain, tilt; valid area", 13, INK, False),
+    ("", 6, INK, False),
+    ("## Rules that came from real data", 15, NAVY, True),
+    ("- The fluorescence scans may map another", 13, INK, False),
+    ("  area than the diffraction scans ...", 13, INK, False),
+]
+rect(slide, 0.6, 1.85, 6.4, 4.1, TINT)
+box = text(slide, 0.85, 2.0, 6.0, 4.7, excerpt, space=2)
+for paragraph in box.text_frame.paragraphs:
+    for run in paragraph.runs:
+        run.font.name = "Courier New"
+text(
+    slide,
+    7.4,
+    1.85,
+    5.3,
+    4.9,
+    [
+        ("Description", 19, NAVY, True),
+        ("always in context: decides when the skill is used", 16, INK, False),
+        ("Steps and review points", 19, NAVY, True),
+        ("the command or notebook, and what the scientist checks", 16, INK, False),
+        ("Rules from real data", 19, NAVY, True),
+        ("each traceable to a correction or a failure", 16, INK, False),
+        ("Plain text", 19, NAVY, True),
+        ("readable and editable by any user; version-controlled", 16, INK, False),
+    ],
+    space=6,
+)
+
+# 10 skills in the loop --------------------------------------------------------------
+slide = content(
+    "Skills wrap the community codes",
+    "From the paper (Fig. 1e): the community codes are wrapped by skills, read when the task matches; the agent "
+    "loop runs on the cluster; the expert reviews notebooks; corrections become rules in memory, the recipe and "
+    "the logbook, condensed into skills afterwards. Skills alone are not new; what is new here is how they were "
+    "obtained, every rule traceable to a correction and a test on data.",
+    kicker="community code → skills read on demand → agent loop → expert review → rules → skills",
+)
+picture(slide, "bcdi_loop.png", 0.6, 1.8, w=8.2)
+table(
+    slide,
+    9.1,
+    1.85,
+    [
+        ["Technique", "Skills"],
+        ["BCDI", "5 + pilot"],
+        ["Bragg ptycho", "4"],
+        ["SXDM", "6"],
+    ],
+    [2.2, 1.4],
+    size=17,
+    row_height=0.6,
+)
+text(
+    slide,
+    9.1,
+    4.6,
+    3.6,
+    2.0,
+    "Written from the logged rules after each campaign; a master skill per technique says which step comes next.",
+    size=15,
+    color=MUTED,
+)
+
+# 11 SXDM ------------------------------------------------------------------------
 slide = content(
     "SXDM: three code routes into one package",
     "Three routes coexisted for the same data, the most used being 4,600 lines of helper scripts copied into "
@@ -432,7 +563,7 @@ points(
     size=18,
 )
 
-# 9 live --------------------------------------------------------------------------
+# 12 live --------------------------------------------------------------------------
 slide = content(
     "Used live during an in-house beamtime",
     "Nine notebooks, one per process, whose defaults follow the newest finished data. The mosaic draws four tiles "
@@ -454,7 +585,29 @@ text(
     size=16,
 )
 
-# 10 errors -----------------------------------------------------------------------
+# 13 SXDM detector features -------------------------------------------------------------
+slide = content(
+    "SXDM: what is on the detector, and where",
+    "Live-beamtime tools. Left: four detector regions read in one pass, coloured by the dominant one at each "
+    "point. Middle: NMF of the region maps. Right: a reciprocal-space map from a rocking scan, with cuts. Here "
+    "the four regions share the map (22 to 30 % each) with no clear domains, and the NMF components look like "
+    "noise: the tools say so rather than inventing a phase map. The skill sxdm-detector-rois carries this check.",
+    kicker="detector-region maps · NMF · reciprocal-space map, all from the live data",
+)
+picture(slide, "sxdm_roi.png", 0.6, 1.8, h=4.1)
+picture(slide, "sxdm_rsm.png", 5.6, 1.8, w=7.1)
+picture(slide, "sxdm_nmf.png", 5.6, 4.3, w=7.1)
+text(
+    slide,
+    0.6,
+    6.0,
+    4.8,
+    0.9,
+    "Four regions, 22-30 % of the map each, no clear domains: reported as such, not as a phase map",
+    size=15,
+)
+
+# 14 errors -----------------------------------------------------------------------
 slide = content(
     "Where the agent was wrong",
     "The agent makes plausible mistakes. The scientist caught the design and judgement errors; tests and checks on "
@@ -487,7 +640,7 @@ table(
     row_height=0.7,
 )
 
-# 11 cost and needs ---------------------------------------------------------------
+# 15 cost and needs ---------------------------------------------------------------
 slide = content(
     "What it costs, and what it needs",
     "The volume is the main cost: more code than the expert could read and, after clean-up, about nine times his "
@@ -509,7 +662,44 @@ for k, (name, what) in enumerate(needs):
     text(slide, 0.85, y + 0.05, 3.0, 0.75, name, size=19, color=NAVY, bold=True, anchor=MSO_ANCHOR.MIDDLE)
     text(slide, 3.9, y + 0.05, 8.6, 0.75, what, size=17, anchor=MSO_ANCHOR.MIDDLE)
 
-# 12 take-home --------------------------------------------------------------------
+# 16 outlook: MCP and BLISS -----------------------------------------------------------------
+slide = content(
+    "Outlook: MCP and BLISS",
+    "Today the agent reads the HDF5 files BLISS writes and prepares BLISS commands as tested functions; the "
+    "scientist runs them; the agent never drives the beamline. MCP (Model Context Protocol) is an open standard "
+    "to give AI applications tools and data through a server. A beamline MCP server would make the safety rules "
+    "part of the tool instead of the prompt: read-only access first, then proposals that the scientist approves "
+    "one by one, with limits and an audit log in the server. Facility services (data catalogue, cluster "
+    "queue, packages) could be MCP servers shared by every beamline, which is where the data-science group "
+    "comes in. This is a proposal, not something that exists.",
+    kicker="potential, not built: the rules move from the prompt into the tool",
+)
+steps = [
+    ("Today", "reads BLISS files; writes BLISS commands as tested functions; the scientist runs them"),
+    ("1. Read-only", "an MCP server for scan list, live data, motor positions and the logbook"),
+    ("2. Propose", "the agent proposes a macro; BLISS shows it; the scientist approves each action"),
+    ("3. Limits", "motor ranges, attenuators and count rates checked in the server; every call logged"),
+    ("Facility", "data catalogue, cluster queue and packages as shared MCP servers for all beamlines"),
+]
+for k, (name, what) in enumerate(steps):
+    y = 1.8 + k * 0.98
+    rect(slide, 0.6, y, 12.1, 0.85, NAVY if k == 0 else TINT)
+    colour = WHITE if k == 0 else NAVY
+    text(slide, 0.85, y + 0.05, 2.6, 0.75, name, size=19, color=colour, bold=True, anchor=MSO_ANCHOR.MIDDLE)
+    text(
+        slide,
+        3.5,
+        y + 0.05,
+        9.0,
+        0.75,
+        what,
+        size=17,
+        color=WHITE if k == 0 else INK,
+        anchor=MSO_ANCHOR.MIDDLE,
+    )
+
+
+# 17 take-home --------------------------------------------------------------------
 slide = dark("Two sentences to remember, then the next steps.")
 text(slide, 0.9, 0.9, 11.5, 0.6, "Take-home", size=20, color=AMBER, bold=True)
 text(

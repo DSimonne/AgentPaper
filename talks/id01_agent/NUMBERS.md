@@ -15,4 +15,9 @@ Talk of 20 November 2026 (ID01 staff, ESRF Data Science). Re-check after any cha
 | 11 | 2.1 TB (1.8 TB tests), 0.39 TB vs expert 42 GB, ~9x | `latex/main.tex`, Methods and Discussion |
 | 11 | 7 Python environments, 2 removal candidates | memory packages-state, inventory 2026-11-19 |
 
+| 6 | probe 170 x 163 nm, focus 340 um from the star; quality plateau above ~48 % real overlap (FSC 0.66-0.79, Dice >= 0.97); step_mesh labels 40 % -> 7 % | memory bragg-ptycho-skills-project; commissioning LOG.md and figures |
+| 8 | 16 master skills | `ls Packages/ClaudeID01/skills` |
+| 13 | four ROIs, 22-30 % of the map each | legend of the dominant-ROI figure (live beamtime) |
+| 3, 7, 10 | figures | paper Supp. Fig. 1, Supp. Fig. 2, Fig. 1e (`latex/figures`) |
+
 Dropped as not verifiable: per-reflection dataset dimensions, hours of review.
