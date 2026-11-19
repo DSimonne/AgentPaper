@@ -18,3 +18,5 @@ corrections.txt
 *.docx
 latex/COMMENTS_RESPONSE.md
 latex/figures/data_paths.json
+talks/*/data_paths.json
+talks/*/render/
