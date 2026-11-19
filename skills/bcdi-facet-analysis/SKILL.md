@@ -15,6 +15,9 @@ Grothausmann et al., Ultramicroscopy 122, 65 (2012): facets are peaks of the den
 - Density: von Mises–Fisher kernel, 3° wide, on a Fibonacci grid; peaks = local maxima with at least 60 voxels within 5°, 8° apart.
 - cdiutils `FacetAnalysisProcessor` (spectral clustering into a fixed number) was tried first: its automatic indices were 10–19° off on a twinned particle. Its bug fixes are on the cdiutils topic branches (split from the old devel-claude, tag `archive/devel-claude`).
 
+### Small particles
+With only a few thousand surface voxels (e.g. a 250 nm particle at 10 nm voxels), the default density peaks (min_count 60) find only the interface, and lowering min_count gives side peaks that change between repeat scans. Then assign every surface normal to the nearest cubic direction with the tolerances of section 3 and compare each family's share of the surface with the share expected for isotropic normals (chance). Report only the families above chance in every repeat scan; the rest of the surface is rounded at that resolution.
+
 ## 2. Orientation
 - Top = the measured specular reflection: (111) → [111]; (200) → [100] ((100) is forbidden in fcc). Check |Q| against the d-spacing and the tilt of Q from the vertical.
 - One rotation about the top is fitted on the peaks with the low-index families, a planar gap being required to be a {111} plane; then refined by a weighted Kabsch fit on all indexed facets, rejected if it tilts the top by more than 2°.
