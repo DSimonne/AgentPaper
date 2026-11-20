@@ -4,9 +4,8 @@ The five skills that the agent wrote, at the end of its supervised BCDI
 analysis, from the rules it had logged under the expert's corrections. Each
 skill is a folder with a `SKILL.md` file in the open Agent Skills format
 (<https://agentskills.io>): a short header saying when the skill applies,
-followed by the procedure and the checks to make afterwards (the paper's
-version also records what each skill did or did not achieve on real data,
-see below). An agent reads only the header until a
+followed by the procedure and the checks to make afterwards. An agent reads
+only the header until a
 task matches. The skills have been invoked on one further experiment but not
 yet evaluated on new data.
 
@@ -42,12 +41,12 @@ installed separately.
   are tracked in this repository's history. The version described in the
   paper is the one tagged at submission; check the history if you need to
   reproduce it exactly.
-* **The current files are condensed.** After the version described in the
-  paper, the skills were rewritten as short rules independent of any
-  experiment, so that an agent spends fewer tokens reading them. Which
-  particle each number came from, and what each method did or did not
-  achieve on it, is in the paper's version (in the history), not in the
-  current files.
+* **Skills hold generic rules only.** They explain the workflow and when
+  each method applies, independently of any experiment, and are kept short
+  so that an agent spends few tokens reading them. Anything specific to a
+  particle or an experiment (values, thresholds, what worked or failed on
+  it) belongs in that experiment's own instruction file and logbook. Early
+  drafts that still mixed the two are in the history.
 * They were written on the ESRF cluster. Slurm partitions, environments and
   package names refer to that setup: adapt them to your own facility.
 * Some steps call methods that are, at the time of writing, on local
