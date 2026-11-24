@@ -11,9 +11,13 @@ Code: braggptycho (development branch, EasyBragg tutorials), driven by the toolk
 - `ptycho.reconstruct.submit(dataset, run, **recipe)`; series: `submit_series(datasets, run, chains=2)` (two GPUs; count the user's other sessions). Target `x86long` (>= 48 GB GPUs, 24 h); cvmfs PyNX 2026.1 Python, braggptycho from `PYTHONPATH`.
 - Outputs: `params.json`, `result.json` (ROI, angles, misfit, Poisson floor, timing), `object.npz`, `reconstruction.cxi/.npz`, `diag_*.png`. Record the braggptycho `git log -1` printed by the job.
 - Cost ~1.1-1.5 s per iteration for 40-65 positions x 101 angles (A40). ML memory = positions x angles x 256² x modes x 8 B; upsampling 2 doubles the angles.
+- GPU memory: braggptycho `Solver(release_inactive_engines=True)` (set by `ptycho.reconstruct`) keeps one engine on the device; without it >= 140 positions ran out of 48 GB. >= 270 positions: 80 GB GPU.
+- Series always as dependency chains (`submit_series`); a resubmission without a dependency started six GPU jobs at once.
+- One probe mode for campaigns (memory, same model for all); test modes on one dataset.
 
 ## Recipe v1
-1. `ID01Loader.load_all(remake_grid=False, correct_backnforth=<step_mesh>)`; set `metadata["detector_distance"]` to the calibrated value.
+0. Angle stack from the inventory: the longest consecutive block of complete angle scans of one kind and grid (aborted angles, alignment re-checks and calibration scans dropped). Check photons per angle against the monitor: a detector that stops recording mid-dataset gives ~0 photons with a normal monitor; drop those angles (`angle_threshold`).
+1. `ID01Loader.load_all(remake_grid=False, correct_backnforth=<step_mesh>)`; set `metadata["detector_distance"]` to the calibrated value (the h5 may store a placeholder until the detector calibration).
 2. ROI 256² on the brightest pixel of the summed frames (`peak_roi`), never the centre of mass (a neighbouring peak pulls it).
 3. Own probe (`bp-probe`), first mode, `focal_distance` from the caustic.
 4. `BPSetup(..., is3d=True, upsampling=1, mask=<loader mask>)`, `init_r_obj(thickness=...)`, `init_probe(...)`.
@@ -23,17 +27,21 @@ Code: braggptycho (development branch, EasyBragg tutorials), driven by the toolk
 - **Thickness prior** (`object_thickness`): take the thickness from BCDI or SEM, never another crystal; ~10-20 % above it worked (too small collapses to a slab, too large degrades). If the extent along the slab normal reaches the prior, it is too small. Scan it (L-curve) on a crystal that reconstructs consistently.
 - **Probe defocus** (`focal_distance`): see `bp-probe`.
 - Upsampling 2 lowered the misfit without better FSC; 3 modes and longer chains changed nothing.
+- On a strained crystal the thickness scan had no L-curve corner (run-to-run scatter of misfit/floor ~0.4) and the extent stopped following the prior: repeat runs before reading a corner; no prior gave consistent datasets.
 
 ## Reading the criterion
 - It is the normalised amplitude misfit **plus an unnormalised penalty outside the support**: it jumps after shrink-wrap under ePIE. Never compare raw criteria; use `result.json["final_data_misfit"]` (`support_penalty` removed).
 - Compare with `poisson_floor` (lower bound), only at equal exposure.
+- ePIE leaves the misfit near 1; ML does the fitting (to ~2x the floor on good data).
 - Loader mask: 1 = pixel used (inverted from CXI).
 
 ## Judging
-`ptycho.campaign` (CPU): Otsu mask per run, extent, volume, edge width 10-90 % (`compare.edge_width`); against a reference of the same crystal: amplitude correlation, Dice, phase rms, FSC with the 1/2-bit threshold (van Heel & Schatz, J. Struct. Biol. 151, 250 (2005), Eq. 17, p. 253). `compare_runs` resamples onto one grid.
+`ptycho.campaign` (CPU): Otsu mask per run, extent, volume, edge width 10-90 % (`compare.edge_width`); against a reference of the same crystal: amplitude correlation, Dice, phase rms, FSC with the 1/2-bit threshold (van Heel & Schatz, J. Struct. Biol. 151, 250 (2005), Eq. 17, p. 253). `compare_runs` resamples onto one grid. FSC between runs that share probe and recipe measures consistency, not an independent resolution.
+- BCDI of the same crystal: thickness along Q equals the thickness normal to the substrate only in symmetric geometry (η = δ/2); the BP extent along the slab normal is the axis that follows the thickness prior. The BCDI lattice parameter against bulk checks the detector calibration.
 
 ## Drift and angles
 - 3D mode = one position set, uniform angles. Per-angle mode (`is3d=False`, Calvo-Almazan et al., Sci. Rep. 9, 6386 (2019), eq. 1, p. 3) refines positions/angles (`refine_*`): start from a 3D result (`init_from`), refine every ~5 iterations, only on angles with signal (tails run off); keep the object frozen after refinement (it diverged).
+- The per-angle criterion is not on the 3D criterion's scale for the same object: compare within one model only. `run_phases` stops a diverging phase and restores object, probe and offsets.
 - `beta_bg = 1` diverged. A crystal that rocked out of the Bragg condition cannot be fixed in software.
 
 ## Pitfalls
