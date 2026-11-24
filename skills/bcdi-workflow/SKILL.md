@@ -6,8 +6,8 @@ description: Standard BCDI analysis of an experiment folder, raw data to strain,
 # BCDI analysis
 
 ## Before starting
-- Read the experiment's CLAUDE.md, `RECIPE.md` TO DO, `LOG.md`, and the BCDI knowledge file.
-- Decisions per particle go in `SCRIPTS/Claude/particles.json` (recipe, tags, surface rule and reviewer, facet reference, target scans), dated, with their source; scripts read it.
+- Read the experiment's CLAUDE.md, the *State and TO DO* of `LOG.md` (`RECIPE.md` in older experiments), and the BCDI knowledge file.
+- Decisions per particle go in `particles.json` of the Claude folder (`experiment.scripts_dir()`) (recipe, tags, surface rule and reviewer, facet reference, target scans), dated, with their source; scripts read it.
 - Never seed with someone else's supports, modes or parameters.
 - GPUs only for phasing; everything else on `nice`.
 
@@ -25,7 +25,7 @@ description: Standard BCDI analysis of an experiment folder, raw data to strain,
 | 9 | Notebooks; render and look at every slide | all |
 
 ## Code
-In David's packages, next to existing methods: `cdiutils.analysis` (`get_depth_map`, `get_depth_profile`, `normalise_domains`, `dislocation.find_phase_vortices`, `pole_figure`), `cdiutils.facetanalysis.FacetDensityAnalyser`, `cdiutils.process.phaser.PyNXPhaser` (`coarse_to_fine_phasing`, `genetic_phasing`, `obj_noise`, `support_ceiling`, `homogenise`, PSF / `bandwidth_psf`). Keep methods that failed once; record per particle what helped. Large strained particles: a fixed model (SEM) hull and homogenisation helped; RL deconvolution, ceiling shrink-wrap, coarse-to-fine, genetic and ConvexAD starts did not.
+In the packages, next to existing methods: `cdiutils.analysis` (`get_depth_map`, `get_depth_profile`, `normalise_domains`, `dislocation.find_phase_vortices`, `pole_figure`), `cdiutils.facetanalysis.FacetDensityAnalyser`, `cdiutils.process.phaser.PyNXPhaser` (`coarse_to_fine_phasing`, `genetic_phasing`, `obj_noise`, `support_ceiling`, `homogenise`, PSF / `bandwidth_psf`). Keep methods that failed once; record per particle what helped. Large strained particles: a fixed model (SEM) hull and homogenisation helped; RL deconvolution, ceiling shrink-wrap, coarse-to-fine, genetic and ConvexAD starts did not.
 
 ## Strain quantities
 - `dspacing`, `lattice_parameter`: absolute (peak position x (1 + local strain)); depend on the detector calibration.
