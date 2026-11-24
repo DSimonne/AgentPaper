@@ -663,6 +663,10 @@ def arrow(ax, start, end, text="", curved=0.0):
 def draw_schematic(ax):
     """Draw the packages, skills and supervised-loop schematic.
 
+    Community code of the four kinds of analysis, the skills that wrap it
+    (16, grouped by technique), the agent's loop on the cluster and the
+    expert's review, whose rules are condensed into skills.
+
     Parameters
     ----------
     ax : matplotlib.axes.Axes
@@ -682,27 +686,28 @@ def draw_schematic(ax):
 
     ax.text(10, 57, "community code",
             ha="center", fontsize=6.5, fontweight="bold", va="top")
-    packages = ["PyNX (operators, GPU)", "cdiutils (pipeline)",
-                "bcdi, Gwaihir (GUI)", "alienclustering", "ConvexAD",
-                "cdi_dislo"]
+    packages = ["PyNX, cdiutils,\nalienclustering, ConvexAD",
+                "PyNX (probe),\nbraggptycho",
+                "sxdm, XSOCS,\nid01-core",
+                "beamline control\n(run by the scientist)"]
     for index, name in enumerate(packages):
-        box(ax, 1, 44 - 7.5 * index, 18, 4.5, name, package_colour)
+        box(ax, 1, 42 - 10 * index, 18, 7, name, package_colour, size=5.4)
 
     ax.text(37, 57, "skills (text read on demand)", ha="center",
             fontsize=6.5, fontweight="bold", va="top")
-    skills = ["bcdi-workflow", "bcdi-alien-clustering", "bcdi-convexad",
-              "bcdi-surface", "bcdi-facet-analysis"]
+    skills = ["BCDI: 5 skills", "Bragg ptychography: 4",
+              "SXDM: 6", "beamtime pilot: 1"]
     for index, name in enumerate(skills):
-        box(ax, 28, 44 - 7.5 * index, 18, 4.5, name, skill_colour)
-    arrow(ax, (21, 30), (27, 30), "")
-    ax.text(24, 33.5, "wrapped\nas", ha="center", fontsize=5.2,
+        box(ax, 28, 42 - 10 * index, 18, 7, name, skill_colour)
+        arrow(ax, (19.6, 45.5 - 10 * index), (27.4, 45.5 - 10 * index), "")
+    ax.text(23.5, 50, "wrapped\nas", ha="center", fontsize=5.2,
             style="italic")
 
     ax.text(70, 57, "agent loop on the cluster", ha="center",
             fontsize=6.5, fontweight="bold", va="top")
-    steps = ["inventory and\ncalibration", "diagnose the\nBragg peak",
-             "phase: several\nstrategies", "own figures\nof merit",
-             "strain, surface,\nfacets", "notebooks and\nslides"]
+    steps = ["inventory and\ncalibration", "diagnose\nthe data",
+             "analyse: several\nstrategies", "own figures\nof merit",
+             "physical\nquantities", "notebooks and\nslides"]
     positions = [(54, 44), (70, 44), (86, 44), (86, 30), (70, 30), (54, 30)]
     for (x, y), name in zip(positions, steps):
         box(ax, x - 6, y, 12, 6, name, agent_colour, size=5.6)
@@ -724,33 +729,34 @@ def draw_schematic(ax):
     box(ax, 56, 1, 28, 7,
         "expert reviews notebooks:\nphysics, norms, corrections",
         expert_colour)
-    box(ax, 28, 1, 18, 6.5, "memory, RECIPE.md,\nLOG.md (1,032 lines)",
+    box(ax, 28, 1, 18, 6.5, "logbooks, recipes,\nmemory, feedback",
         "#f3e5f5")
     arrow(ax, (62, 29.4), (68, 8.8), "")
     arrow(ax, (55.5, 4.5), (46.8, 4.5), "rules")
-    arrow(ax, (46.8, 5.5), (46.8, 15.5), "", curved=0.4)
-    ax.text(50.5, 10.5, "condensed\ninto skills", ha="center", fontsize=5.2,
+    arrow(ax, (37, 7.8), (37, 11.4), "")
+    ax.text(51, 9.6, "condensed\ninto skills", ha="center", fontsize=5.2,
             style="italic")
 
 
 def figure_hierarchy():
-    """Supplementary Fig. 2: how the record is organised across experiments.
+    """Supplementary Fig. 2: how the record is organised and shared.
 
-    Three columns: what every session reads (rules, memory, master
-    skills), what belongs to one experiment (its instruction file with
-    the parameters, its logbook, the users' copy of the skills) and the
-    shared code (one regression-tested repository, community packages).
-    Arrows show the copies and the reads between them. Drawn by hand: no
-    data are read.
+    Three columns: what the scientist's sessions read (rules, memory,
+    master skills, published copy), what each user of an experiment gets
+    in their own folders (instruction file, parameter notebook, own copy
+    of the skills, feedback file, logbook and results; Claude confined to
+    these folders) and the shared code (repository, read-only releases
+    with their module, community packages). Arrows show the copies, the
+    reads and the feedback review. Drawn by hand: no data are read.
 
     Returns
     -------
     matplotlib.figure.Figure
         The figure, also saved in this folder.
     """
-    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    fig, ax = plt.subplots(figsize=(7.2, 3.8))
     ax.set_xlim(0, 100)
-    ax.set_ylim(0, 60)
+    ax.set_ylim(0, 62)
     ax.axis("off")
     rule_colour = "#eeeeee"
     skill_colour = "#fde0c5"
@@ -758,52 +764,62 @@ def figure_hierarchy():
     code_colour = "#dbe9f6"
 
     # Column titles
-    for x, title in ((16, "every session"), (50, "one experiment"),
+    for x, title in ((16, "the scientist's sessions"),
+                     (50, "one user of one experiment"),
                      (84, "shared code")):
-        ax.text(x, 59, title, ha="center", va="top", fontsize=7,
+        ax.text(x, 61, title, ha="center", va="top", fontsize=7,
                 fontweight="bold")
 
-    # Every session: rules, memory, master and published skills
-    box(ax, 4, 46, 24, 7, "instruction file of the scientist:\n"
-        "rules of conduct", rule_colour)
-    box(ax, 4, 34, 24, 7, "memory files:\nfacts and state of each project",
+    # The scientist: rules, memory, master and published skills
+    box(ax, 4, 47, 24, 7, "instruction file:\nrules of conduct",
+        rule_colour)
+    box(ax, 4, 35, 24, 7, "memory files:\nfacts and state of each project",
         rule_colour)
     box(ax, 4, 18, 24, 7, "master skills\n(version-controlled)",
         skill_colour)
-    box(ax, 4, 3, 24, 7, "published copy of the skills\n(anonymised)",
+    box(ax, 4, 0.5, 24, 6, "published copy of the skills\n(anonymised)",
         skill_colour)
 
-    # One experiment: its instruction file, record and copy of the skills
-    box(ax, 37, 44, 26, 10, "experiment instruction file:\n"
-        "description for any user and\nparameters (detector, photon units,"
-        "\ncalibration, samples, compute)", experiment_colour, size=5.6)
-    box(ax, 37, 31, 26, 7, "logbook, recipe, results\n"
+    # One user: own folders, own Claude in a sandbox
+    box(ax, 36, 46, 28, 9, "instruction file and parameter\nnotebook "
+        "(detector, calibration,\nsamples), source version",
+        experiment_colour, size=5.6)
+    box(ax, 36, 34, 28, 7, "logbook and results\n"
         "(each with the code version)", experiment_colour)
-    box(ax, 37, 18, 26, 7, "users' copy of the skills\n(may be changed)",
-        skill_colour)
+    box(ax, 36, 18, 28, 9, "the user's own copy of the skills\n"
+        "and feedback file (may change)", skill_colour)
+    ax.text(54, 14.2, "Claude in a sandbox: writes only\nin this user's "
+            "folders", ha="center", va="top", fontsize=5.2, style="italic")
 
-    # Shared code: repository (regression-tested) and packages
-    box(ax, 72, 44, 24, 10, "one shared repository\n(no experiment values;\n"
-        "a stored scan per detector\nre-run before any change)",
-        code_colour, size=5.6)
-    box(ax, 72, 25, 24, 7, "community packages\n(cdiutils, PyNX, ...)",
+    # Shared code: repository, releases and packages
+    box(ax, 72, 46, 24, 9, "one repository\n(no experiment values;\n"
+        "regression test per detector)", code_colour, size=5.6)
+    box(ax, 72, 31, 24, 8, "read-only release\n+ module (what users run)",
+        code_colour)
+    box(ax, 72, 14, 24, 7, "community packages\n(cdiutils, PyNX, sxdm, ...)",
         code_colour)
 
-    # Reads, writes and copies between the levels
-    arrow(ax, (71.4, 50.5), (63.6, 50.5), "reads")
-    arrow(ax, (71.4, 46), (63.6, 35), "")
-    ax.text(69.5, 39, "writes", ha="center", fontsize=5.2, style="italic")
-    arrow(ax, (84, 43.4), (84, 32.6), "")
-    ax.text(89, 37.5, "matures\ninto", ha="center", fontsize=5.2,
+    # Reads, writes, copies and the feedback review
+    arrow(ax, (84, 45.4), (84, 39.6), "")
+    ax.text(89.5, 42.5, "released", ha="center", fontsize=5.2,
             style="italic")
-    arrow(ax, (28.6, 22.5), (36.4, 22.5), "")
-    ax.text(32.5, 26.5, "copied at\nset-up", ha="center", fontsize=5.2,
+    arrow(ax, (71.4, 35), (64.6, 50), "")
+    ax.text(68, 45.5, "sets up", ha="center", fontsize=5.2, style="italic")
+    arrow(ax, (71.4, 34), (64.6, 37.5), "")
+    ax.text(68, 32, "reads,\nwrites", ha="center", fontsize=5.2,
             style="italic")
-    arrow(ax, (36.4, 18.6), (28.6, 18.6), "", curved=-0.4)
-    ax.text(32.5, 10.5, "compared at the end,\nlessons folded back\n"
-            "(not yet done)", ha="center", fontsize=5.2, style="italic")
-    arrow(ax, (16, 17.4), (16, 10.6), "")
-    ax.text(21, 13.5, "sanitised", ha="center", fontsize=5.2,
+    arrow(ax, (84, 30.4), (84, 21.6), "")
+    ax.text(89, 26, "matures\ninto", ha="center", fontsize=5.2,
+            style="italic")
+    arrow(ax, (28.6, 23.5), (35.4, 23.5), "")
+    ax.text(32, 27.5, "copied at\nset-up", ha="center", fontsize=5.2,
+            style="italic")
+    arrow(ax, (35.4, 19), (28.6, 19), "", curved=-0.4)
+    ax.text(30.5, 16, "reviewed after the\nbeamtime, lessons\nfolded back "
+            "(not yet done)", ha="center", va="top", fontsize=5.2,
+            style="italic")
+    arrow(ax, (10, 17.4), (10, 7.1), "")
+    ax.text(14.5, 12, "sanitised", ha="center", fontsize=5.2,
             style="italic")
     save(fig, "figS2_hierarchy")
     return fig
