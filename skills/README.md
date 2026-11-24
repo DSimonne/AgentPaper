@@ -1,26 +1,38 @@
-# BCDI skills
+# Skills for X-ray nanodiffraction analysis
 
-The five skills that the agent wrote, at the end of its supervised BCDI
-analysis, from the rules it had logged under the expert's corrections. Each
-skill is a folder with a `SKILL.md` file in the open Agent Skills format
-(<https://agentskills.io>): a short header saying when the skill applies,
-followed by the procedure and the checks to make afterwards. An agent reads
-only the header until a
-task matches. The skills have been invoked on one further experiment but not
-yet evaluated on new data.
+The sixteen skills that the agent wrote from the rules it had logged under
+the expert's corrections. Each skill is a folder with a `SKILL.md` file in
+the open Agent Skills format (<https://agentskills.io>): a short header
+saying when the skill applies, followed by the procedure and the checks to
+make afterwards. An agent reads only the header until a task matches. They
+hold generic workflow rules; results of particular samples stay with each
+experiment.
+
+The five BCDI skills were written at the end of the supervised BCDI
+analysis described in the paper and have been invoked on further
+experiments, but not evaluated on new data. The others were written later,
+the same way, from the logbooks of a Bragg ptychography commissioning
+experiment, an SXDM beamtime and two piloted BCDI beamtimes; they are
+reported in the paper without a comparison with the expert.
 
 | skill | what it covers |
 |---|---|
-| `bcdi-workflow` | the whole analysis of an experiment folder, from inventory and calibration to strain, surface, defects and facets, with the points where the scientist reviews notebooks |
+| `bcdi-workflow` | the whole BCDI analysis of an experiment folder, from inventory and calibration to strain, surface, defects and facets, with the points where the scientist reviews notebooks |
 | `bcdi-alien-clustering` | removing a neighbouring particle's Bragg peak or other parasitic scattering by DBSCAN clustering (after E. Bellec's alienclustering) |
 | `bcdi-convexad` | ConvexAD (convex polyhedral support, automatic differentiation) as a size estimate, a starting object or a cross-check |
 | `bcdi-surface` | choosing the surface of a reconstruction per particle before any surface, facet or depth analysis |
 | `bcdi-facet-analysis` | finding and indexing facets from the density of surface normals, internal surfaces, symmetry and evolution through a series |
-
-A sixth skill, `pilot-id01` (specific to the ID01 beamline at the ESRF), was written later, while the agent assisted two
-beamtimes: finding particles in diffraction maps, aligning them and placing
-the detector, with the BLISS commands left for the scientist to run. It is not
-part of the analysis described in the paper.
+| `bp-workflow` | the Bragg ptychography analysis of an experiment (inventory, probe, reconstructions, metrics, summary) and what commissioning showed about overlap, exposure and scan mode |
+| `bp-acquisition` | planning and reading back a Bragg ptychography acquisition: grid and real overlap, footprint, rocking step, detector limits, drift checks |
+| `bp-probe` | the probe from a test-pattern scan with PyNX, its caustic and the propagation to the sample |
+| `bp-reconstruction` | braggptycho reconstructions on GPU jobs, reading the criterion, judging the result |
+| `sxdm-workflow` | SXDM at ID01: organisation, which process skill and notebook to use when, review points, common rules |
+| `sxdm-acquisition` | planning and checking SXDM measurements: angles, map step against beam size, times, drift marker, rocking range, mosaics, focus series |
+| `sxdm-live-inspection` | looking at SXDM data during a beamtime: scans and counters, map and detector, mosaics, rocking-series quick look, reciprocal-space maps |
+| `sxdm-detector-rois` | detector-region maps, dominant-region map, NMF components, and how not to over-read them |
+| `sxdm-5d-reflection` | one reflection of a 5D series: inventory, drift, bad pixels, the Bragg peak in 3D, q map, strain and tilt |
+| `sxdm-strain-tensor` | strain tensor and lattice rotation from three or more reflections of the same area |
+| `pilot-id01` | piloting a BCDI beamtime at ID01 (ESRF): particles in diffraction maps, alignment, detector placement, with the BLISS commands left for the scientist to run |
 
 ## Using them
 
