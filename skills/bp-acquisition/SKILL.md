@@ -16,7 +16,7 @@ Never run BLISS: print the commands, the user checks and runs them.
 | `crystal_along` (pix), `crystal_across` (piy), `thickness` | a BCDI rocking curve of the crystal (or SEM, or an earlier BP result) |
 | `eta`, `bragg_angle` | the aligned peak; θB = η only in symmetric geometry |
 | `rocking_range`, `eta_offset` | `rocking_range_from_curve(eta, photons, 1e-2)` of a fine rocking curve; offset = range centre - aligned eta |
-| `peak_rate` | brightest pixel of a `ct` at the peak with the ptychography slits (counts/s) |
+| `peak_rate` | brightest pixel of a `ct` at the peak with the ptychography slits and the planned filters (counts/s), measured that day |
 | `overhead` | time per point of the dry run minus the exposure |
 Give the user two or three variants (time vs angular sampling vs photons) with the trade-off, and say which inputs are measured and which assumed.
 
@@ -42,7 +42,8 @@ Give the user two or three variants (time vs angular sampling vs photons) with t
 
 ## Exposure, detector, attenuation (Maxipix, Ponchut et al., JINST 6, C01069 (2011))
 - 11810 counts per pixel and frame without accumulation (sec. 3.5, p. 6); dead time 1.2 µs, non-paralysable, loss = N x 1.2e-6 at N counts/s (sec. 3.3, p. 5): 10 % loss at ~83 kcts/s. Put `counter_depth`, `dead_time`, `max_dead_time_loss` in `detector`.
-- The peak pixel reached 2-3e5 counts/s with a focused FZP beam (24-34 % loss, visibly non-linear): attenuate until a `ct` at the peak is below the limit, then raise the exposure to recover the photons (keep step_mesh frames below 11810 counts).
+- The peak pixel reached 2-3e5 counts/s with a focused FZP beam (24-34 % loss, visibly non-linear): add filters until a `ct` at the peak is below the limit, then raise the exposure to recover the photons (keep step_mesh frames below 11810 counts). Filters change the photons per frame by their transmission: compare datasets only with it known.
+- Each scan records its attenuators (`instrument/filt*/position`, 1 = in, and `transmission` at the scan energy); the inventory reports `transmission` and `filters` per dataset. A filter put in mid-beamtime stays in for the later datasets unless removed: read it back, never assume. The same crystal and grid once gave the same peak rate with and without a 0.38 filter on another day (incident flux changed): measure the rate, never scale it.
 - Longer exposure (0.1-1 s unattenuated) did not give better objects than 0.03 s: systematic errors (probe, positions, dead time, drift over long scans) dominate before photon noise. Prefer more positions or angles, and short datasets.
 - Compare exposures at equal total scattered photons and equal attenuation.
 
@@ -57,4 +58,4 @@ Give the user two or three variants (time vs angular sampling vs photons) with t
 - Detector distance: the h5 value before a calibration is a placeholder; calibrate (`detcalib`) at the start.
 
 ## Read back
-`EXPERIMENT=<folder> python -m ptycho.inventory` (scalar counters only, fast): grid, steps, encoder offset and scatter, cost per point, photons per angle, overflow / dead-time flags, slits, optics; `ptycho.figures.acquisition_table` for real overlaps. Before any reconstruction or trusting a label.
+`EXPERIMENT=<folder> python -m ptycho.inventory` (scalar counters only, fast): grid, steps, encoder offset and scatter, cost per point, photons per angle, overflow / dead-time flags, slits, filters and transmission, optics; `ptycho.figures.acquisition_table` for real overlaps. Before any reconstruction or trusting a label.
