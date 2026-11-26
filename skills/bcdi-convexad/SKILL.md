@@ -28,16 +28,20 @@ then ER refinement (p. 7, 14).
    `reconstruct`, replace `convexad.losses.mae` by an MAE over the unmasked voxels only
    (sum(|Iobs - Icalc| w) / sum(Iobs w), w = 1 - mask; `fourier_loss` looks it up at trace
    time) and set the masked voxels to zero; or inpaint the gaps first.
-2. **alpha (support-size weight), per particle.** The paper gives no value. The package
-   default 0.8 multiplies the unnormalised voxel sum and empties the support; alpha = 0 lets
-   the polyhedron grow several times too large at almost the same MAE. Scan alpha on a log grid
+2. **alpha (support-size weight), per particle.** The paper gives no value; the package README
+   says 0, the code default is 0.8. 0.8 multiplies the unnormalised voxel sum and empties the
+   support; alpha = 0 works on some particles but lets others grow several times too large at
+   almost the same MAE. Scan alpha on a log grid
    around (data term) / (expected support voxels), typically 1e-6 to 3e-5. Choose the MAE
    minimum, then check it (below).
-3. **Iterations and restarts.** Strong phase (> ~4 pi) needs more than "several hundred"
-   steps: raise to 3000-4000 steps and 64 restarts before concluding it fails.
-4. N (half-spaces), eps, phase type: secondary once 1-3 are right (N 64-256, eps 0.3-0.6,
-   free or displacement phase gave the same particle). More half-spaces for rounded sides.
-   beta 0.01 (package demo).
+3. **Optimiser settings of the package README, not only the paper's Methods:**
+   `phase_type="displacement"` (with the reflection's hkl), `clip_norm=1.0`, eps 0.8,
+   beta 0.01, 32 restarts, 2000 steps. With the free ("grid") phase and no clipping, strong
+   phase (> ~4.5 pi) stalls in wrong polyhedra even at 3000 steps; with these settings it was
+   solved to ~5.5 pi. Read the README and demo of the installed version before running.
+4. **Data as the authors used them.** Bin only when GPU memory forces it, and say so: the
+   object fitted to binned data and zero-padded to the full grid refines badly (peaked
+   modulus). N 64-256; more half-spaces for rounded sides.
 
 ## Checks before trusting a result
 - **Known answer first:** run the same settings on a scan of the same session with a
@@ -55,9 +59,12 @@ then ER refinement (p. 7, 14).
 
 ## Refinement and final object
 - Keep the K best restarts (`ReconstructionResult.all_params`, ranked by `all_losses`),
-  refine each with 300 ER (support update every 50 cycles restricted to the border, InitPSF
-  fwhm 0.5, tv 0.05, the mask passed to PyNX), combine by mode decomposition, as for PyNX runs:
+  refine each with 300 ER (ScaleObj first, support update every 50 cycles restricted to the
+  border, InitPSF fwhm 0.5, tv 0.01 as the demo, the mask passed to PyNX), combine by mode decomposition, as for PyNX runs:
   compare modes with modes.
+- Check the support after ER against the ConvexAD outline: at the strongest phases ER can
+  shrink the object (amplitude drops where the phase varies fastest) while Eq. 7 improves.
+  Control the ER chain once by refining a known-good ConvexAD object (e.g. the authors').
 - Do not add modulus smoothing to that ER: starting from the soft ConvexAD edge, it drags weak
   border voxels in and makes the modulus less homogeneous.
 - The package demo sets `support_update_border_n`, but `CDI_one_reconstruction` reads
