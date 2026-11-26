@@ -10,8 +10,7 @@ local; ``data_paths.example.json`` shows its format. Figures are saved as
 PDF and PNG in this folder and returned for display.
 """
 
-import csv
-import datetime as dt
+import itertools
 import json
 import os
 
@@ -29,8 +28,11 @@ EVAL = os.path.join(EXP, "Claude", "eval")
 DATA = os.path.join(os.path.dirname(OUT), "data")
 
 # One colour per particle, used in every figure.
-PARTICLE_COLOURS = {"strong": "#1f77b4", "moderate": "#d62728",
-                    "twinned": "#2ca02c"}
+PARTICLE_COLOURS = {
+    "strong": "#1f77b4",
+    "moderate": "#d62728",
+    "twinned": "#2ca02c",
+}
 PARTICLE_NAMES = {
     "strong": "strongly strained",
     "moderate": "moderately strained",
@@ -45,21 +47,20 @@ CATEGORY_COLOURS = {
     "status": "#c7c7c7",
 }
 
-# Scans left out of the statistics (see the text): one processed by the
-# expert with a placeholder detector distance, and two whose agent and
-# expert reconstructions differ in volume by a factor of 20-30.
+# Scans without a final reconstruction by the expert (his analysis was
+# preliminary; one used a placeholder detector distance): not compared.
 FLAGGED = {(folder, scan) for folder, scan in CONFIG["flagged"]}
-# Scans the agent's own final tables do not validate (undersized).
-UNVALIDATED = {(folder, scan) for folder, scan in CONFIG["unvalidated"]}
 
-plt.rcParams.update({
-    "font.size": 7,
-    "font.family": "sans-serif",
-    "axes.linewidth": 0.6,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "savefig.dpi": 300,
-})
+plt.rcParams.update(
+    {
+        "font.size": 7,
+        "font.family": "sans-serif",
+        "axes.linewidth": 0.6,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "savefig.dpi": 300,
+    }
+)
 
 
 def save(fig, name):
@@ -115,49 +116,59 @@ def figure_comparison():
         comparison table, for the numbers quoted in the text.
     """
     table = load_comparison()
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.3),
-                             gridspec_kw={"width_ratios": [2.2, 1, 1]})
+    fig, axes = plt.subplots(
+        1, 3, figsize=(7.2, 2.3), gridspec_kw={"width_ratios": [2.2, 1, 1]}
+    )
 
-    # (a) Dice and strain correlation per scan, sorted within particles.
+    # (a) Dice and strain correlation per scan, sorted within particles;
+    # only the scans with a final reconstruction by the expert.
     ax = axes[0]
     position = 0
     ticks = []
     for particle in ("strong", "moderate", "twinned"):
-        sub = table[table["particle"] == particle].sort_values("dice")
+        sub = table[(table["particle"] == particle) & ~table["flagged"]]
+        sub = sub.sort_values("dice")
         for _, row in sub.iterrows():
             colour = PARTICLE_COLOURS[particle]
-            marker = "x" if row["flagged"] else "o"
-            ax.plot(position, row["dice"], marker, color=colour, ms=3.5)
-            ax.plot(position, row["strain_corr"], marker, color=colour,
-                    ms=3.5, mfc="none")
-            if (row["folder"], int(row["scan"])) in UNVALIDATED:
-                # Grey bar under the scans the agent did not validate.
-                ax.plot([position - 0.4, position + 0.4], [0.72, 0.72],
-                        color="0.35", lw=1.5, solid_capstyle="butt")
+            ax.plot(position, row["dice"], "o", color=colour, ms=3.5)
+            ax.plot(
+                position,
+                row["strain_corr"],
+                "o",
+                color=colour,
+                ms=3.5,
+                mfc="none",
+            )
             position += 1
-        ticks.append((position - len(sub) / 2 - 0.5,
-                      PARTICLE_NAMES[particle].replace(" ", "\n")))
+        ticks.append(
+            (
+                position - len(sub) / 2 - 0.5,
+                PARTICLE_NAMES[particle].replace(" ", "\n"),
+            )
+        )
         position += 1.5
     ax.set_xticks([t[0] for t in ticks])
     ax.set_xticklabels([t[1] for t in ticks])
-    ax.set_ylim(-0.02, 1.02)
+    ax.set_ylim(0.7, 1.005)
     ax.axhline(0.85, color="0.6", lw=0.5, ls="--")
     ax.set_ylabel("agreement with expert")
     ax.plot([], [], "ko", ms=3.5, label="support overlap (Dice)")
     ax.plot([], [], "ko", ms=3.5, mfc="none", label="strain correlation")
-    ax.plot([], [], "kx", ms=3.5, label="left out of the statistics")
-    ax.plot([], [], color="0.35", lw=1.5, label="not validated by the agent")
-    ax.legend(frameon=False, loc="lower left", fontsize=6,
-              bbox_to_anchor=(0.0, 0.08))
+    ax.legend(frameon=False, loc="lower right", fontsize=6)
     ax.set_title("a", loc="left", fontweight="bold")
 
     # (b) rms heterogeneous strain, agent against expert (both in %).
     ax = axes[1]
     for particle, sub in table.groupby("particle"):
         good = sub[~sub["flagged"]]
-        ax.plot(good["rms_david"], good["rms_me"], "o", ms=3,
-                color=PARTICLE_COLOURS[particle],
-                label=PARTICLE_NAMES[particle])
+        ax.plot(
+            good["rms_david"],
+            good["rms_me"],
+            "o",
+            ms=3,
+            color=PARTICLE_COLOURS[particle],
+            label=PARTICLE_NAMES[particle],
+        )
     limits = [0.008, 0.03]
     ax.plot(limits, limits, color="0.5", lw=0.5)
     ax.set_xlim(limits)
@@ -171,10 +182,12 @@ def figure_comparison():
     ax = axes[2]
     good = table[~table["flagged"]]
     bins = np.linspace(0.75, 1.0, 11)
-    ax.hist([good[good["particle"] == p]["strain_corr"]
-             for p in PARTICLES],
-            bins=bins, stacked=True,
-            color=[PARTICLE_COLOURS[p] for p in PARTICLES])
+    ax.hist(
+        [good[good["particle"] == p]["strain_corr"] for p in PARTICLES],
+        bins=bins,
+        stacked=True,
+        color=[PARTICLE_COLOURS[p] for p in PARTICLES],
+    )
     ax.set_xlabel("strain correlation")
     ax.set_ylabel("scans")
     ax.set_title("c", loc="left", fontweight="bold")
@@ -218,29 +231,43 @@ def figure_slices():
     matplotlib.figure.Figure
         The figure, also saved in this folder.
     """
-    cases = [(PARTICLE_NAMES[key], CONFIG["slice_cases"][key]["agent"],
-              CONFIG["slice_cases"][key]["expert"],
-              CONFIG["slice_cases"][key]["scan"])
-             for key in ("moderate", "strong", "twinned")]
-    fig, axes = plt.subplots(2, 3, figsize=(7.2, 5.0),
-                             gridspec_kw={"hspace": 0.55, "wspace": 0.35})
+    cases = [
+        (
+            PARTICLE_NAMES[key],
+            CONFIG["slice_cases"][key]["agent"],
+            CONFIG["slice_cases"][key]["expert"],
+            CONFIG["slice_cases"][key]["scan"],
+        )
+        for key in ("moderate", "strong", "twinned")
+    ]
+    fig, axes = plt.subplots(
+        2, 3, figsize=(7.2, 5.0), gridspec_kw={"hspace": 0.55, "wspace": 0.35}
+    )
     for column, (title, agent_dir, expert_dir, scan) in enumerate(cases):
         for row, (who, folder) in enumerate(
-                (("expert", os.path.join(EXP, expert_dir)),
-                 ("agent", os.path.join(EXP, agent_dir)))):
+            (
+                ("expert", os.path.join(EXP, expert_dir)),
+                ("agent", os.path.join(EXP, agent_dir)),
+            )
+        ):
             path = os.path.join(folder, f"{scan}_structural_properties.npz")
             ax = axes[row, column]
             if not os.path.exists(path):
                 ax.text(0.5, 0.5, "missing", ha="center")
                 continue
             values, extent = central_slice(path)
-            image = ax.imshow(values, origin="lower", extent=extent,
-                              cmap="RdBu_r", vmin=-0.05, vmax=0.05)
+            image = ax.imshow(
+                values,
+                origin="lower",
+                extent=extent,
+                cmap="RdBu_r",
+                vmin=-0.05,
+                vmax=0.05,
+            )
             ax.set_title(f"{title}, {who}", fontsize=6.5)
             ax.set_xlabel("$y_{CXI}$ (nm)")
             ax.set_ylabel("$x_{CXI}$ (nm)")
-    fig.colorbar(image, ax=axes, shrink=0.6,
-                 label="heterogeneous strain (%)")
+    fig.colorbar(image, ax=axes, shrink=0.6, label="heterogeneous strain (%)")
     save(fig, "figS1_strain_slices")
     return fig
 
@@ -251,8 +278,9 @@ LOW_STATE = CONFIG["low_state"]
 HIGH_STATE = CONFIG["high_state"]
 # low: free support; collapsed: free support at high asymmetry; shared:
 # convex hull of the low-asymmetry object kept fixed, 200 starts; expert.
-HARD_CASE = {key: os.path.join(EXP, path)
-             for key, path in CONFIG["hard_case"].items()}
+HARD_CASE = {
+    key: os.path.join(EXP, path) for key, path in CONFIG["hard_case"].items()
+}
 
 
 def load_object(path):
@@ -272,19 +300,25 @@ def load_object(path):
     """
     if path.endswith(".npz"):
         data = np.load(path)
-        return {"amplitude": data["amplitude"],
-                "support": data["support"] > 0,
-                "het_strain": data["het_strain"],
-                "voxel_size": np.asarray(data["voxel_size"], float)}
+        return {
+            "amplitude": data["amplitude"],
+            "support": data["support"] > 0,
+            "het_strain": data["het_strain"],
+            "voxel_size": np.asarray(data["voxel_size"], float),
+        }
     import h5py
+
     with h5py.File(path, "r") as handle:
         # cdiutils CXI layout: image_1 amplitude, image_2 support,
         # image_7 heterogeneous strain.
-        return {"amplitude": handle["entry_1/image_1/data"][()],
-                "support": handle["entry_1/image_2/data"][()] > 0,
-                "het_strain": handle["entry_1/image_7/data"][()],
-                "voxel_size": np.asarray(
-                    handle["entry_1/parameters_1/voxel_size"][()], float)}
+        return {
+            "amplitude": handle["entry_1/image_1/data"][()],
+            "support": handle["entry_1/image_2/data"][()] > 0,
+            "het_strain": handle["entry_1/image_7/data"][()],
+            "voxel_size": np.asarray(
+                handle["entry_1/parameters_1/voxel_size"][()], float
+            ),
+        }
 
 
 def amplitude_support(obj, level):
@@ -303,6 +337,7 @@ def amplitude_support(obj, level):
         Boolean support.
     """
     from scipy import ndimage
+
     amplitude = obj["amplitude"] / obj["amplitude"][obj["support"]].max()
     support = ndimage.binary_fill_holes(amplitude > level)
     labels, _ = ndimage.label(support)
@@ -332,8 +367,9 @@ def show_object_slice(ax, obj, key, half_width=450.0, level=None):
     matplotlib.image.AxesImage
         The image, for a colour bar.
     """
-    support = (obj["support"] if level is None
-               else amplitude_support(obj, level))
+    support = (
+        obj["support"] if level is None else amplitude_support(obj, level)
+    )
     voxel = obj["voxel_size"]
     centre = np.argwhere(support).mean(axis=0)
     index = int(round(centre[0]))
@@ -345,8 +381,12 @@ def show_object_slice(ax, obj, key, half_width=450.0, level=None):
         style = {"cmap": "RdBu_r", "vmin": -0.05, "vmax": 0.05}
     rows, cols = values.shape
     # Extent in nm with the centre of mass of the support at the origin.
-    extent = (-centre[2] * voxel[2], (cols - centre[2]) * voxel[2],
-              -centre[1] * voxel[1], (rows - centre[1]) * voxel[1])
+    extent = (
+        -centre[2] * voxel[2],
+        (cols - centre[2]) * voxel[2],
+        -centre[1] * voxel[1],
+        (rows - centre[1]) * voxel[1],
+    )
     image = ax.imshow(values, origin="lower", extent=extent, **style)
     ax.set_xlim(-half_width, half_width)
     ax.set_ylim(-half_width, half_width)
@@ -380,14 +420,24 @@ def show_peak(ax, folder, asymmetry, half_width=40):
     plane = intensity[:, peak[1], :]
     rock = slice(max(peak[0] - half_width, 0), peak[0] + half_width)
     cols = slice(max(peak[2] - half_width, 0), peak[2] + half_width)
-    ax.imshow(np.log10(plane[rock, cols] + 1), origin="lower",
-              cmap="turbo", aspect="auto")
+    ax.imshow(
+        np.log10(plane[rock, cols] + 1),
+        origin="lower",
+        cmap="turbo",
+        aspect="auto",
+    )
     ax.set_xticks([])
     ax.set_yticks([])
     ax.set_ylabel("rocking angle")
     ax.set_xlabel("detector")
-    ax.text(0.04, 0.92, f"$A$ = {asymmetry:.2f}", transform=ax.transAxes,
-            color="w", fontsize=6)
+    ax.text(
+        0.04,
+        0.92,
+        f"$A$ = {asymmetry:.2f}",
+        transform=ax.transAxes,
+        color="w",
+        fontsize=6,
+    )
 
 
 def figure_figures_of_merit():
@@ -407,10 +457,10 @@ def figure_figures_of_merit():
     """
     fig = plt.figure(figsize=(7.2, 8.6))
     grid = fig.add_gridspec(4, 12, hspace=0.6, wspace=1.4)
-    top = [fig.add_subplot(grid[0, 4 * k:4 * k + 4]) for k in range(3)]
-    middle = [fig.add_subplot(grid[1, 3 * k:3 * k + 3]) for k in range(4)]
-    bottom = [fig.add_subplot(grid[2, 3 * k:3 * k + 3]) for k in range(4)]
-    last = [fig.add_subplot(grid[3, 6 * k:6 * k + 5]) for k in range(2)]
+    top = [fig.add_subplot(grid[0, 4 * k : 4 * k + 4]) for k in range(3)]
+    middle = [fig.add_subplot(grid[1, 3 * k : 3 * k + 3]) for k in range(4)]
+    bottom = [fig.add_subplot(grid[2, 3 * k : 3 * k + 3]) for k in range(4)]
+    last = [fig.add_subplot(grid[3, 6 * k : 6 * k + 5]) for k in range(2)]
 
     # (a, b) the Bragg peak loses its centrosymmetry with strain.
     show_peak(top[0], "low", 0.2454)
@@ -421,8 +471,10 @@ def figure_figures_of_merit():
     runs = pd.read_csv(os.path.join(EVAL, "runs_vs_david.csv"))
     runs = runs[~runs["edge"]]
     selection = runs[runs["folder"].isin([LOW_STATE, HIGH_STATE])]
-    styles = {LOW_STATE: ("o", "$A$ = 0.25"),
-              HIGH_STATE: ("^", "$A$ = 0.55 and 0.59")}
+    styles = {
+        LOW_STATE: ("o", "$A$ = 0.25"),
+        HIGH_STATE: ("^", "$A$ = 0.55 and 0.59"),
+    }
 
     # (l) free log-likelihood does not rank right and wrong runs.
     ax = last[0]
@@ -430,23 +482,34 @@ def figure_figures_of_merit():
     for (folder, scan), sub in selection.groupby(["folder", "scan"]):
         marker, label = styles[folder]
         # Normalise by the median of each scan: LLK scales with the counts.
-        ax.plot(sub["R_david"], sub["llkf"] / sub["llkf"].median(),
-                marker, ms=1.8, alpha=0.7, color="C0" if folder == LOW_STATE
-                else "C1", label=None if folder in labelled else label)
+        ax.plot(
+            sub["R_david"],
+            sub["llkf"] / sub["llkf"].median(),
+            marker,
+            ms=1.8,
+            alpha=0.7,
+            color="C0" if folder == LOW_STATE else "C1",
+            label=None if folder in labelled else label,
+        )
         labelled.add(folder)
     ax.set_xlabel(r"distance $R$ to the expert object")
     ax.set_ylabel("free LLK / median")
     ax.set_yscale("log")
-    ax.legend(frameon=True, framealpha=0.9, edgecolor="none", fontsize=5,
-              loc="lower left", handletextpad=0.1)
+    ax.legend(
+        frameon=True,
+        framealpha=0.9,
+        edgecolor="none",
+        fontsize=5,
+        loc="lower left",
+        handletextpad=0.1,
+    )
     ax.set_title("l", loc="left", fontweight="bold")
 
     # (m) support size does: every run below ~35k voxels is wrong.
     ax = last[1]
     for folder, sub in selection.groupby("folder"):
         marker, _ = styles[folder]
-        ax.plot(sub["nsup"] / 1e3, sub["R_david"], marker, ms=1.8,
-                alpha=0.7)
+        ax.plot(sub["nsup"] / 1e3, sub["R_david"], marker, ms=1.8, alpha=0.7)
     ax.axvspan(55, 70, color="0.9", zorder=0)
     ax.set_xlabel("support size (10$^3$ voxels)")
     ax.set_ylabel(r"distance $R$ to the expert object")
@@ -456,8 +519,9 @@ def figure_figures_of_merit():
     # (c) peak asymmetry index A of every final scan and its strategy.
     ax = top[2]
     free = CONFIG["free_support_scans"]
-    free_strained = {tuple(x) for key in ("strong", "moderate")
-                     for x in free[key]}
+    free_strained = {
+        tuple(x) for key in ("strong", "moderate") for x in free[key]
+    }
     twinned_shared = {tuple(x) for x in free["twinned_except"]}
     for position, particle in enumerate(PARTICLES):
         name = CONFIG["tables"][particle]
@@ -471,18 +535,22 @@ def figure_figures_of_merit():
             else:
                 shared = scan not in free_strained
             jitter = 0.15 * np.sin(13.0 * row["A"] * 100)
-            ax.plot(position + jitter, row["A"],
-                    "s" if shared else "o", ms=2.2,
-                    color=PARTICLE_COLOURS[particle],
-                    mfc="none" if shared else PARTICLE_COLOURS[particle])
+            ax.plot(
+                position + jitter,
+                row["A"],
+                "s" if shared else "o",
+                ms=2.2,
+                color=PARTICLE_COLOURS[particle],
+                mfc="none" if shared else PARTICLE_COLOURS[particle],
+            )
     ax.plot([], [], "ko", ms=2.5, label="free support")
     ax.plot([], [], "ks", ms=2.5, mfc="none", label="shared support")
     ax.set_xticks([0, 1, 2])
-    ax.set_xticklabels(["strongly\nstrained", "moderately\nstrained",
-                        "twinned"], fontsize=5.5)
+    ax.set_xticklabels(
+        ["strongly\nstrained", "moderately\nstrained", "twinned"], fontsize=5.5
+    )
     ax.set_ylabel("$A$", labelpad=1)
-    ax.legend(frameon=False, fontsize=5, loc="upper left",
-              handletextpad=0.1)
+    ax.legend(frameon=False, fontsize=5, loc="upper left", handletextpad=0.1)
     ax.set_title("c", loc="left", fontweight="bold")
 
     # (d-k) four reconstructions, same field of view.
@@ -501,107 +569,228 @@ def figure_figures_of_merit():
         # automatic level (0.45) cut the weak, strained edge. The expert's
         # object keeps its own surface.
         level = None if key == "expert" else 0.20
-        amp_image = show_object_slice(middle[column], obj, "amplitude",
-                                      level=level)
-        strain_image = show_object_slice(bottom[column], obj, "het_strain",
-                                         level=level)
+        amp_image = show_object_slice(
+            middle[column], obj, "amplitude", level=level
+        )
+        strain_image = show_object_slice(
+            bottom[column], obj, "het_strain", level=level
+        )
         middle[column].set_facecolor("black")
         middle[column].set_title(titles[key], fontsize=5, loc="right")
-        middle[column].set_title(letters_amp[column], loc="left",
-                                 fontweight="bold")
+        middle[column].set_title(
+            letters_amp[column], loc="left", fontweight="bold"
+        )
         if column > 0:
             middle[column].set_yticklabels([])
             bottom[column].set_yticklabels([])
-        bottom[column].set_title(letters_strain[column], loc="left",
-                                 fontweight="bold")
+        bottom[column].set_title(
+            letters_strain[column], loc="left", fontweight="bold"
+        )
         bottom[column].set_xlabel("nm")
     middle[0].set_ylabel("amplitude\nnm")
     bottom[0].set_ylabel("strain\nnm")
-    fig.colorbar(amp_image, ax=middle, shrink=0.8, pad=0.01,
-                 label="amplitude")
-    fig.colorbar(strain_image, ax=bottom, shrink=0.8, pad=0.01,
-                 label="het. strain (%)")
+    fig.colorbar(amp_image, ax=middle, shrink=0.8, pad=0.01, label="amplitude")
+    fig.colorbar(
+        strain_image, ax=bottom, shrink=0.8, pad=0.01, label="het. strain (%)"
+    )
     save(fig, "figS2_figures_of_merit")
     return fig
 
 
-def figure_learning_curve():
-    """Supervision, activity and validated fraction over the 18 days.
+# Steps of the BCDI campaign marked in Fig. 2 (UTC times from the session
+# transcripts and LOG.md): what the agent found alone, and the expert's
+# inputs it could not have found from the data.
+CAMPAIGN_EVENTS = [
+    ("2026-10-28T18:29", "agent", "modulus smoothing\noperator"),
+    ("2026-10-28T19:09", "expert", "interface facet\nat the bottom"),
+    ("2026-10-28T19:42", "agent", "placeholder detector\ndistance found"),
+    ("2026-10-28T21:48", "expert", "own supports only"),
+    ("2026-10-28T22:08", "expert", "convex supports"),
+    ("2026-10-29T07:37", "agent", "solidity\ncriterion"),
+    ("2026-10-29T08:43", "agent", "stacked sheets are\nan artefact"),
+    ("2026-10-29T12:51", "expert", "box start; literature\non strong strain"),
+    ("2026-10-29T14:21", "agent", "support shared\nalong a series"),
+    ("2026-11-01T16:32", "expert", "neighbouring peak\nto remove"),
+]
+# Validated fractions recorded in LOG.md, with the time they were reached.
+CAMPAIGN_MILESTONES = {
+    "one fixed recipe": [("2026-10-28T20:37", 6 / 32)],
+    "strained particles": [
+        ("2026-10-29T17:40", 19 / 25),
+        ("2026-11-01T18:36", 22 / 25),
+    ],
+    "twinned particle": [
+        ("2026-10-28T20:45", 15 / 18),
+        ("2026-11-01T18:36", 18 / 18),
+    ],
+}
+# Pauses longer than this do not count as agent working time (s).
+IDLE_CAP = 600
+# Shade the stretches with at least this much agent work and no expert
+# message (h).
+AUTONOMOUS_MIN = 1.5
 
-    Returns
-    -------
-    matplotlib.figure.Figure
-        The figure, also saved in this folder.
+
+def agent_clock():
+    """Agent working time from the per-minute activity of the transcripts.
+
+    :return: (times, hours, jobs): numpy datetime64 times of each active
+        minute, cumulative working hours at that minute (gaps longer than
+        IDLE_CAP removed) and cumulative cluster submissions.
     """
-    start = dt.date(2026, 10, 28)
-    days = [start + dt.timedelta(days=i) for i in range(18)]
-    counts = {d: {c: 0 for c in CATEGORY_COLOURS} for d in days}
-    with open(os.path.join(DATA, "supervision_log.csv")) as handle:
-        for row in csv.DictReader(handle):
-            day = dt.date.fromisoformat(row["timestamp"][:10])
-            if day in counts:
-                counts[day][row["category"]] += 1
-    jobs = {d: 0 for d in days}
-    logs = os.path.join(EXP, "Claude", "logs")
-    for name in os.listdir(logs):
-        stamp = os.path.getmtime(os.path.join(logs, name))
-        day = dt.date.fromtimestamp(stamp)
-        if day in jobs:
-            jobs[day] += 1
+    table = pd.read_csv(os.path.join(DATA, "agent_activity.csv"))
+    times = pd.to_datetime(table["timestamp"]).to_numpy()
+    gaps = np.diff(times).astype("timedelta64[s]").astype(float)
+    steps = np.concatenate([[0.0], np.minimum(gaps, IDLE_CAP)])
+    hours = np.cumsum(steps) / 3600
+    jobs = np.cumsum(table["sbatch"].to_numpy())
+    return times, hours, jobs
 
-    fig, axes = plt.subplots(3, 1, figsize=(3.5, 5.0), sharex=True)
-    x = np.arange(len(days))
-    bottom = np.zeros(len(days))
+
+def to_agent_hours(stamps, times, hours):
+    """Map timestamps (ISO strings, UTC) onto the agent working clock.
+
+    :param stamps: list of ISO timestamps
+    :param times: active minutes from :func:`agent_clock`
+    :param hours: working hours at these minutes
+    :return: numpy array of working hours, one per timestamp
+    """
+    values = pd.to_datetime(pd.Series(stamps)).to_numpy()
+    index = np.searchsorted(times, values, side="right") - 1
+    return hours[np.clip(index, 0, len(hours) - 1)]
+
+
+def figure_learning_curve():
+    """Supervision and validated scans on the agent's working clock.
+
+    :return: (matplotlib.figure.Figure, dict): the figure, also saved in
+        this folder, and the working hours of the milestones quoted in
+        Methods.
+    """
+    times, hours, jobs = agent_clock()
+    messages = pd.read_csv(os.path.join(DATA, "supervision_log.csv"))
+    message_hours = to_agent_hours(list(messages["timestamp"]), times, hours)
+
+    fig, axes = plt.subplots(
+        2,
+        1,
+        figsize=(7.2, 3.9),
+        sharex=True,
+        gridspec_kw={"height_ratios": [1.6, 1]},
+    )
+
+    # (a) cumulative cluster submissions; expert messages as a rug on top;
+    # shaded stretches of autonomous work; events by origin.
     ax = axes[0]
+    ordered = np.sort(message_hours)
+    bounds = np.concatenate([[0.0], ordered, [hours[-1]]])
+    for left, right in itertools.pairwise(bounds):
+        if right - left >= AUTONOMOUS_MIN:
+            ax.axvspan(left, right, color="#e8eef6", lw=0, zorder=0)
+    ax.plot(hours, jobs, color="0.35", lw=1.0, zorder=2)
+    top = jobs[-1] * 1.32
     for category, colour in CATEGORY_COLOURS.items():
-        heights = np.array([counts[d][category] for d in days])
-        ax.bar(x, heights, bottom=bottom, color=colour, label=category,
-               width=0.8)
-        bottom += heights
-    ax.set_ylabel("expert messages")
-    ax.legend(frameon=False, fontsize=5.5, ncol=3)
+        chosen = message_hours[messages["category"] == category]
+        ax.vlines(
+            chosen, top * 0.92, top, color=colour, lw=0.8, label=category
+        )
+    event_hours = to_agent_hours([e[0] for e in CAMPAIGN_EVENTS], times, hours)
+    # Numbered markers on the curve; the key lists them in the free area.
+    key_lines = []
+    for number, ((stamp, origin, label), x) in enumerate(
+        zip(CAMPAIGN_EVENTS, event_hours), start=1
+    ):
+        y = np.interp(x, hours, jobs)
+        expert = origin == "expert"
+        colour = "#8c564b" if expert else "#1f77b4"
+        ax.plot(
+            x,
+            y,
+            "^" if expert else "o",
+            ms=4,
+            color=colour if expert else "white",
+            mec=colour,
+            mew=0.9,
+            zorder=3,
+        )
+        ax.annotate(
+            str(number),
+            (x, y),
+            xytext=(-2, 5 + 7 * (number % 2)),
+            textcoords="offset points",
+            fontsize=5.2,
+            color=colour,
+            ha="center",
+        )
+        key_lines.append((number, label.replace("\n", " "), colour))
+    for row, (number, label, colour) in enumerate(key_lines):
+        column, line = divmod(row, 5)
+        ax.text(
+            0.17 + 0.25 * column,
+            0.84 - 0.075 * line,
+            f"{number}  {label}",
+            transform=ax.transAxes,
+            fontsize=5.4,
+            color=colour,
+        )
+    ax.plot(
+        [],
+        [],
+        "o",
+        ms=4,
+        color="white",
+        mec="#1f77b4",
+        label="found by the agent",
+    )
+    ax.plot([], [], "^", ms=4, color="#8c564b", label="expert input")
+    ax.set_ylim(0, top)
+    ax.set_ylabel("cluster submissions")
+    ax.legend(
+        frameon=False,
+        fontsize=5.3,
+        ncol=4,
+        loc="lower right",
+        bbox_to_anchor=(1.0, 0.0),
+    )
     ax.set_title("a", loc="left", fontweight="bold")
 
+    # (b) validated fraction at the milestones recorded in LOG.md.
     ax = axes[1]
-    ax.bar(x, [jobs[d] for d in days], color="0.4", width=0.8)
-    ax.set_ylabel("cluster jobs")
-    ax.set_title("b", loc="left", fontweight="bold")
-
-    # (c) validated fraction at the milestones recorded in LOG.md
-    # (day index from Day 1). First point: agreement with the
-    # expert (R < 0.25) of the expert's recipe run on all scans; later
-    # points: fraction passing the agent's own validation (LOG.md).
-    milestones = {
-        "strained particles": [(2.0, 19 / 25), (5.4, 22 / 25)],
-        "twinned particle": [(0.9, 15 / 18), (4.7, 18 / 18)],
+    for start, end in itertools.pairwise(bounds):
+        if end - start >= AUTONOMOUS_MIN:
+            ax.axvspan(start, end, color="#e8eef6", lw=0, zorder=0)
+    colours = {
+        "one fixed recipe": "0.3",
+        "strained particles": PARTICLE_COLOURS["strong"],
+        "twinned particle": PARTICLE_COLOURS["twinned"],
     }
-    ax = axes[2]
-    ax.plot(0.85, 6 / 32, "D", color="0.3", ms=3.5,
-            label="one fixed recipe")
-    for label, points in milestones.items():
-        colour = ("#1f77b4" if label == "strained particles"
-                  else PARTICLE_COLOURS["twinned"])
-        ax.plot([p[0] for p in points], [p[1] for p in points], "-o",
-                color=colour, ms=3, label=label)
-    ax.annotate("one fixed recipe\nfor all scans", (0.85, 6 / 32),
-                xytext=(2.2, 0.15), fontsize=5.5,
-                arrowprops={"arrowstyle": "-", "lw": 0.4})
-    ax.annotate("shared support", (2.0, 19 / 25),
-                xytext=(2.6, 0.45), fontsize=5.5,
-                arrowprops={"arrowstyle": "-", "lw": 0.4})
-    ax.annotate("neighbouring peak\nremoved", (4.7, 1.0),
-                xytext=(6.5, 0.9), fontsize=5.5,
-                arrowprops={"arrowstyle": "-", "lw": 0.4})
+    milestone_hours = {}
+    for label, points in CAMPAIGN_MILESTONES.items():
+        x = to_agent_hours([p[0] for p in points], times, hours)
+        milestone_hours[label] = [round(float(v), 1) for v in x]
+        values = [p[1] for p in points]
+        if len(x) == 1:
+            ax.plot(x, values, "D", color=colours[label], ms=3.2, label=label)
+            continue
+        # A fraction holds until the next milestone (step, not a ramp).
+        ax.step(
+            list(x) + [hours[-1]],
+            values + [values[-1]],
+            where="post",
+            color=colours[label],
+            lw=1.0,
+            label=label,
+        )
+        ax.plot(x, values, "o", color=colours[label], ms=3.2)
     ax.set_ylim(0, 1.05)
     ax.set_ylabel("scans validated")
+    ax.set_xlabel("agent working time (h)")
     ax.legend(frameon=False, fontsize=6, loc="lower right")
-    ax.set_xticks(x[::3])
-    # Days are numbered from the first session (Day 1).
-    ax.set_xticklabels([f"Day {k + 1}" for k in x[::3]])
-    ax.set_title("c", loc="left", fontweight="bold")
+    ax.set_title("b", loc="left", fontweight="bold")
+    ax.set_xlim(0, hours[-1])
     fig.tight_layout()
     save(fig, "fig2_learning_curve")
-    return fig
+    return fig, milestone_hours
 
 
 def box(ax, x, y, width, height, text, colour, size=6.0):
@@ -627,11 +816,26 @@ def box(ax, x, y, width, height, text, colour, size=6.0):
     None
     """
     from matplotlib.patches import FancyBboxPatch
-    ax.add_patch(FancyBboxPatch((x, y), width, height,
-                                boxstyle="round,pad=0.4,rounding_size=1.5",
-                                fc=colour, ec="0.3", lw=0.5))
-    ax.text(x + width / 2, y + height / 2, text, ha="center",
-            va="center", fontsize=size)
+
+    ax.add_patch(
+        FancyBboxPatch(
+            (x, y),
+            width,
+            height,
+            boxstyle="round,pad=0.4,rounding_size=1.5",
+            fc=colour,
+            ec="0.3",
+            lw=0.5,
+        )
+    )
+    ax.text(
+        x + width / 2,
+        y + height / 2,
+        text,
+        ha="center",
+        va="center",
+        fontsize=size,
+    )
 
 
 def arrow(ax, start, end, text="", curved=0.0):
@@ -652,12 +856,26 @@ def arrow(ax, start, end, text="", curved=0.0):
     -------
     None
     """
-    ax.annotate("", xy=end, xytext=start,
-                arrowprops={"arrowstyle": "-|>", "lw": 0.6, "color": "0.25",
-                            "connectionstyle": f"arc3,rad={curved}"})
+    ax.annotate(
+        "",
+        xy=end,
+        xytext=start,
+        arrowprops={
+            "arrowstyle": "-|>",
+            "lw": 0.6,
+            "color": "0.25",
+            "connectionstyle": f"arc3,rad={curved}",
+        },
+    )
     if text:
-        ax.text((start[0] + end[0]) / 2, (start[1] + end[1]) / 2 + 1.5,
-                text, ha="center", fontsize=5.2, style="italic")
+        ax.text(
+            (start[0] + end[0]) / 2,
+            (start[1] + end[1]) / 2 + 1.5,
+            text,
+            ha="center",
+            fontsize=5.2,
+            style="italic",
+        )
 
 
 def draw_schematic(ax):
@@ -684,58 +902,128 @@ def draw_schematic(ax):
     agent_colour = "#e2f0d9"
     expert_colour = "#eeeeee"
 
-    ax.text(10, 57, "community code",
-            ha="center", fontsize=6.5, fontweight="bold", va="top")
-    packages = ["PyNX, cdiutils,\nalienclustering, ConvexAD",
-                "PyNX (probe),\nbraggptycho",
-                "sxdm, XSOCS,\nid01-core",
-                "beamline control\n(run by the scientist)"]
+    ax.text(
+        10,
+        57,
+        "community code",
+        ha="center",
+        fontsize=6.5,
+        fontweight="bold",
+        va="top",
+    )
+    packages = [
+        "PyNX, cdiutils,\nalienclustering, ConvexAD",
+        "PyNX (probe),\nbraggptycho",
+        "sxdm, XSOCS,\nid01-core",
+        "beamline control\n(run by the scientist)",
+    ]
     for index, name in enumerate(packages):
         box(ax, 1, 42 - 10 * index, 18, 7, name, package_colour, size=5.4)
 
-    ax.text(37, 57, "skills (text read on demand)", ha="center",
-            fontsize=6.5, fontweight="bold", va="top")
-    skills = ["BCDI: 5 skills", "Bragg ptychography: 4",
-              "SXDM: 6", "beamtime pilot: 1"]
+    ax.text(
+        37,
+        57,
+        "skills (text read on demand)",
+        ha="center",
+        fontsize=6.5,
+        fontweight="bold",
+        va="top",
+    )
+    skills = [
+        "BCDI: 5 skills",
+        "Bragg ptychography: 4",
+        "SXDM: 6",
+        "beamtime pilot: 1",
+    ]
     for index, name in enumerate(skills):
         box(ax, 28, 42 - 10 * index, 18, 7, name, skill_colour)
         arrow(ax, (19.6, 45.5 - 10 * index), (27.4, 45.5 - 10 * index), "")
-    ax.text(23.5, 50, "wrapped\nas", ha="center", fontsize=5.2,
-            style="italic")
+    ax.text(23.5, 50, "wrapped\nas", ha="center", fontsize=5.2, style="italic")
 
-    ax.text(70, 57, "agent loop on the cluster", ha="center",
-            fontsize=6.5, fontweight="bold", va="top")
-    steps = ["inventory and\ncalibration", "diagnose\nthe data",
-             "analyse: several\nstrategies", "own figures\nof merit",
-             "physical\nquantities", "notebooks and\nslides"]
+    ax.text(
+        70,
+        57,
+        "agent loop on the cluster",
+        ha="center",
+        fontsize=6.5,
+        fontweight="bold",
+        va="top",
+    )
+    steps = [
+        "inventory and\ncalibration",
+        "diagnose\nthe data",
+        "analyse: several\nstrategies",
+        "own figures\nof merit",
+        "physical\nquantities",
+        "notebooks and\nslides",
+    ]
     positions = [(54, 44), (70, 44), (86, 44), (86, 30), (70, 30), (54, 30)]
     for (x, y), name in zip(positions, steps):
         box(ax, x - 6, y, 12, 6, name, agent_colour, size=5.6)
     for first, second in zip(positions[:-1], positions[1:]):
-        start = (first[0] + (6.6 if second[0] > first[0] else
-                             -6.6 if second[0] < first[0] else 0),
-                 first[1] + (3 if second[1] == first[1] else -0.6))
-        end = (second[0] + (-6.6 if second[0] > first[0] else
-                            6.6 if second[0] < first[0] else 0),
-               second[1] + (3 if second[1] == first[1] else 6.6))
+        start = (
+            first[0]
+            + (
+                6.6
+                if second[0] > first[0]
+                else -6.6
+                if second[0] < first[0]
+                else 0
+            ),
+            first[1] + (3 if second[1] == first[1] else -0.6),
+        )
+        end = (
+            second[0]
+            + (
+                -6.6
+                if second[0] > first[0]
+                else 6.6
+                if second[0] < first[0]
+                else 0
+            ),
+            second[1] + (3 if second[1] == first[1] else 6.6),
+        )
         arrow(ax, start, end)
     arrow(ax, (82, 36.6), (86, 43.4), "", curved=0.5)
-    ax.text(77.5, 39.2, "fails: new\nstrategy", fontsize=5.2,
-            style="italic", ha="center")
+    ax.text(
+        77.5,
+        39.2,
+        "fails: new\nstrategy",
+        fontsize=5.2,
+        style="italic",
+        ha="center",
+    )
     arrow(ax, (46.3, 46.2), (47.9, 46.2), "")
-    ax.text(47.2, 50.5, "read when\nthe task matches", ha="center",
-            fontsize=5.2, style="italic")
+    ax.text(
+        47.2,
+        50.5,
+        "read when\nthe task matches",
+        ha="center",
+        fontsize=5.2,
+        style="italic",
+    )
 
-    box(ax, 56, 1, 28, 7,
+    box(
+        ax,
+        56,
+        1,
+        28,
+        7,
         "expert reviews notebooks:\nphysics, norms, corrections",
-        expert_colour)
-    box(ax, 28, 1, 18, 6.5, "logbooks, recipes,\nmemory, feedback",
-        "#f3e5f5")
+        expert_colour,
+    )
+    box(ax, 28, 1, 18, 6.5, "logbooks, recipes,\nmemory, feedback", "#f3e5f5")
     arrow(ax, (62, 29.4), (68, 8.8), "")
     arrow(ax, (55.5, 4.5), (46.8, 4.5), "rules")
     arrow(ax, (37, 7.8), (37, 11.4), "")
-    ax.text(51, 9.6, "condensed\ninto skills", ha="center", fontsize=5.2,
-            style="italic")
+    ax.text(
+        51,
+        9.6,
+        "condensed\ninto skills",
+        ha="center",
+        fontsize=5.2,
+        style="italic",
+    )
 
 
 def comparison_numbers(table):
@@ -753,18 +1041,20 @@ def comparison_numbers(table):
     """
     good = table[~table["flagged"]]
     rms_ratio = good["rms_me"] / good["rms_david"]
-    return pd.Series({
-        "scans compared": len(table),
-        "comparable scans": len(good),
-        "Dice median": good["dice"].median(),
-        "Dice min": good["dice"].min(),
-        "Dice >= 0.85": int((good["dice"] >= 0.85).sum()),
-        "strain corr median": good["strain_corr"].median(),
-        "strain corr min": good["strain_corr"].min(),
-        "rms ratio median": rms_ratio.median(),
-        "rms ratio min": rms_ratio.min(),
-        "rms ratio max": rms_ratio.max(),
-    })
+    return pd.Series(
+        {
+            "scans compared": len(table),
+            "comparable scans": len(good),
+            "Dice median": good["dice"].median(),
+            "Dice min": good["dice"].min(),
+            "Dice >= 0.85": int((good["dice"] >= 0.85).sum()),
+            "strain corr median": good["strain_corr"].median(),
+            "strain corr min": good["strain_corr"].min(),
+            "rms ratio median": rms_ratio.median(),
+            "rms ratio min": rms_ratio.min(),
+            "rms ratio max": rms_ratio.max(),
+        }
+    )
 
 
 # Scan whose Bragg peak is shown in Fig. 1: the low-asymmetry state of the
@@ -789,6 +1079,7 @@ def load_reciprocal_space(path=PATTERN_SCAN):
         (xrayutilities frame: x along the beam, z vertical).
     """
     import h5py
+
     with h5py.File(path, "r") as handle:
         intensity = handle["entry_1/image_2/data"][()]
         axes = [handle[f"entry_1/result_2/q{a}_xu"][()] for a in "xyz"]
@@ -842,10 +1133,12 @@ def isosurface(volume, level, spacing):
         face centres in voxel indices (n, 3)).
     """
     from skimage.measure import marching_cubes
+
     vertices, faces, _, _ = marching_cubes(volume, level, spacing=spacing)
     triangles = vertices[faces]
-    normals = np.cross(triangles[:, 1] - triangles[:, 0],
-                       triangles[:, 2] - triangles[:, 0])
+    normals = np.cross(
+        triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+    )
     centres = triangles.mean(axis=1) / np.asarray(spacing)
     return triangles, normals, centres
 
@@ -892,14 +1185,14 @@ def draw_triad(ax, origin, length, labels):
     for k, label in enumerate(labels):
         direction = np.zeros(3)
         direction[k] = length
-        ax.quiver(*origin, *direction, color="0.2", lw=0.7,
-                  arrow_length_ratio=0.25)
+        ax.quiver(
+            *origin, *direction, color="0.2", lw=0.7, arrow_length_ratio=0.25
+        )
         tip = np.asarray(origin) + 1.35 * direction
         ax.text(*tip, label, fontsize=6, ha="center", va="center")
 
 
-def plot_bragg_peak_3d(ax, intensity, dqx, dqy, dqz, half_width=0.2,
-                       step=2):
+def plot_bragg_peak_3d(ax, intensity, dqx, dqy, dqz, half_width=0.2, step=2):
     """Three orthogonal log-intensity planes through a Bragg peak, in 3D.
 
     Parameters
@@ -920,19 +1213,30 @@ def plot_bragg_peak_3d(ax, intensity, dqx, dqy, dqz, half_width=0.2,
     None
     """
     peak = np.unravel_index(np.argmax(intensity), intensity.shape)
-    keep = [np.flatnonzero(np.abs(axis) <= half_width)[::step]
-            for axis in (dqx, dqy, dqz)]
+    keep = [
+        np.flatnonzero(np.abs(axis) <= half_width)[::step]
+        for axis in (dqx, dqy, dqz)
+    ]
     log_max = np.log10(intensity.max())
     norm = plt.Normalize(0.5, log_max)
     qx, qy, qz = (axis[k] for axis, k in zip((dqx, dqy, dqz), keep))
     # Plane through the peak normal to each axis, coloured by log intensity.
     planes = [
-        (np.meshgrid(qy, qz, indexing="ij"), 0,
-         intensity[peak[0]][np.ix_(keep[1], keep[2])]),
-        (np.meshgrid(qx, qz, indexing="ij"), 1,
-         intensity[:, peak[1], :][np.ix_(keep[0], keep[2])]),
-        (np.meshgrid(qx, qy, indexing="ij"), 2,
-         intensity[:, :, peak[2]][np.ix_(keep[0], keep[1])]),
+        (
+            np.meshgrid(qy, qz, indexing="ij"),
+            0,
+            intensity[peak[0]][np.ix_(keep[1], keep[2])],
+        ),
+        (
+            np.meshgrid(qx, qz, indexing="ij"),
+            1,
+            intensity[:, peak[1], :][np.ix_(keep[0], keep[2])],
+        ),
+        (
+            np.meshgrid(qx, qy, indexing="ij"),
+            2,
+            intensity[:, :, peak[2]][np.ix_(keep[0], keep[1])],
+        ),
     ]
     for (first, second), normal_axis, cut in planes:
         log_cut = np.log10(cut + 1.0)
@@ -947,9 +1251,16 @@ def plot_bragg_peak_3d(ax, intensity, dqx, dqy, dqz, half_width=0.2,
             coordinates = (first, flat, second)
         else:
             coordinates = (first, second, flat)
-        ax.plot_surface(*coordinates, facecolors=colours, rstride=1,
-                        cstride=1, shade=False, linewidth=0,
-                        antialiased=False, rasterized=True)
+        ax.plot_surface(
+            *coordinates,
+            facecolors=colours,
+            rstride=1,
+            cstride=1,
+            shade=False,
+            linewidth=0,
+            antialiased=False,
+            rasterized=True,
+        )
     for setter in (ax.set_xlim, ax.set_ylim, ax.set_zlim):
         setter(-half_width, half_width)
     ax.set_box_aspect((1, 1, 1))
@@ -966,8 +1277,7 @@ def plot_bragg_peak_3d(ax, intensity, dqx, dqy, dqz, half_width=0.2,
     ax.grid(False)
 
 
-def plot_bragg_cut(ax, intensity, axis_index, axes_q, labels,
-                   half_width=0.25):
+def plot_bragg_cut(ax, intensity, axis_index, axes_q, labels, half_width=0.25):
     """Central cut of the log intensity through the peak maximum.
 
     Parameters
@@ -994,11 +1304,16 @@ def plot_bragg_cut(ax, intensity, axis_index, axes_q, labels,
     cut = np.take(intensity, peak[axis_index], axis=axis_index)
     others = [k for k in range(3) if k != axis_index]
     vertical, horizontal = (axes_q[k] for k in others)
-    image = ax.imshow(np.log10(cut + 1.0), origin="lower", cmap="magma",
-                      vmin=0, vmax=np.log10(intensity.max()), aspect="equal",
-                      extent=(horizontal[0], horizontal[-1],
-                              vertical[0], vertical[-1]),
-                      interpolation="bilinear")
+    image = ax.imshow(
+        np.log10(cut + 1.0),
+        origin="lower",
+        cmap="magma",
+        vmin=0,
+        vmax=np.log10(intensity.max()),
+        aspect="equal",
+        extent=(horizontal[0], horizontal[-1], vertical[0], vertical[-1]),
+        interpolation="bilinear",
+    )
     ax.set_xlim(-half_width, half_width)
     ax.set_ylim(-half_width, half_width)
     ax.set_xlabel(labels[0], labelpad=1)
@@ -1028,6 +1343,7 @@ def plot_particle_3d(ax, path=PATTERN_OBJECT, limit=0.03):
     """
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
     from scipy.ndimage import gaussian_filter
+
     obj = load_object(path)
     voxel = obj["voxel_size"]
     # Isosurface of the smoothed, normalised amplitude: smoother than the
@@ -1038,9 +1354,9 @@ def plot_particle_3d(ax, path=PATTERN_OBJECT, limit=0.03):
     # Strain at the surface: extend the field outwards from the nearest
     # voxel of the support, smooth lightly, interpolate at each face.
     from scipy.ndimage import distance_transform_edt, map_coordinates
+
     strain = np.nan_to_num(obj["het_strain"])
-    _, nearest = distance_transform_edt(~obj["support"],
-                                        return_indices=True)
+    _, nearest = distance_transform_edt(~obj["support"], return_indices=True)
     filled = strain[tuple(nearest)]
     filled = gaussian_filter(filled, 0.8)
     values = map_coordinates(filled, centres.T, order=1, mode="nearest")
@@ -1051,8 +1367,9 @@ def plot_particle_3d(ax, path=PATTERN_OBJECT, limit=0.03):
     triangles = (triangles - centre)[:, :, [2, 0, 1]]
     normals = normals[:, [2, 0, 1]]
     colours = shaded_colours(normals, plt.cm.RdBu_r(norm(values)))
-    mesh = Poly3DCollection(triangles, facecolors=colours,
-                            edgecolors=colours, linewidths=0.2)
+    mesh = Poly3DCollection(
+        triangles, facecolors=colours, edgecolors=colours, linewidths=0.2
+    )
     # Raster inside the vector PDF: keeps the file small.
     mesh.set_rasterized(True)
     ax.add_collection3d(mesh)
@@ -1082,31 +1399,57 @@ def figure_schematic():
     """
     intensity, dqx, dqy, dqz = load_reciprocal_space()
     fig = plt.figure(figsize=(7.2, 6.3))
-    grid = fig.add_gridspec(2, 4, height_ratios=[1.0, 1.45],
-                            width_ratios=[1.35, 0.85, 0.85, 1.35],
-                            hspace=0.12, wspace=0.6)
+    grid = fig.add_gridspec(
+        2,
+        4,
+        height_ratios=[1.0, 1.45],
+        width_ratios=[1.35, 0.85, 0.85, 1.35],
+        hspace=0.12,
+        wspace=0.6,
+    )
     ax_peak = fig.add_subplot(grid[0, 0], projection="3d")
     plot_bragg_peak_3d(ax_peak, intensity, dqx, dqy, dqz)
     ax_peak.set_title("a", loc="left", fontweight="bold")
     axes_q = (dqx, dqy, dqz)
     ax_cut1 = fig.add_subplot(grid[0, 1])
-    plot_bragg_cut(ax_cut1, intensity, 1, axes_q,
-                   (r"$\Delta q_z$ (nm$^{-1}$)", r"$\Delta q_x$ (nm$^{-1}$)"))
+    plot_bragg_cut(
+        ax_cut1,
+        intensity,
+        1,
+        axes_q,
+        (r"$\Delta q_z$ (nm$^{-1}$)", r"$\Delta q_x$ (nm$^{-1}$)"),
+    )
     ax_cut1.set_title("b", loc="left", fontweight="bold")
     ax_cut2 = fig.add_subplot(grid[0, 2])
-    image = plot_bragg_cut(ax_cut2, intensity, 0, axes_q,
-                           (r"$\Delta q_z$ (nm$^{-1}$)",
-                            r"$\Delta q_y$ (nm$^{-1}$)"))
+    image = plot_bragg_cut(
+        ax_cut2,
+        intensity,
+        0,
+        axes_q,
+        (r"$\Delta q_z$ (nm$^{-1}$)", r"$\Delta q_y$ (nm$^{-1}$)"),
+    )
     ax_cut2.set_title("c", loc="left", fontweight="bold")
-    bar = fig.colorbar(image, ax=[ax_cut1, ax_cut2], orientation="horizontal",
-                       shrink=0.7, pad=0.2, aspect=30)
+    bar = fig.colorbar(
+        image,
+        ax=[ax_cut1, ax_cut2],
+        orientation="horizontal",
+        shrink=0.7,
+        pad=0.2,
+        aspect=30,
+    )
     bar.set_label(r"log$_{10}$ intensity (counts)", fontsize=6)
     bar.ax.tick_params(labelsize=5)
     ax_object = fig.add_subplot(grid[0, 3], projection="3d")
     mappable = plot_particle_3d(ax_object)
     ax_object.set_title("d", loc="left", fontweight="bold")
-    bar = fig.colorbar(mappable, ax=ax_object, orientation="horizontal",
-                       shrink=0.6, pad=0.02, aspect=20)
+    bar = fig.colorbar(
+        mappable,
+        ax=ax_object,
+        orientation="horizontal",
+        shrink=0.6,
+        pad=0.02,
+        aspect=20,
+    )
     bar.set_label("heterogeneous strain (%)", fontsize=6)
     bar.ax.tick_params(labelsize=5)
     ax_scheme = fig.add_subplot(grid[1, :])
@@ -1147,6 +1490,7 @@ def extract_ptycho_data(toolkit=None):
     None
     """
     import sys
+
     sys.path.insert(0, toolkit or CONFIG["toolkit"])
     from ptycho import compare
     from ptycho import figures as ptycho_figures
@@ -1155,36 +1499,46 @@ def extract_ptycho_data(toolkit=None):
     os.makedirs(PTYCHO_DATA, exist_ok=True)
     fwhm_h, fwhm_v = (value * 1e-9 for value in config["probe_fwhm_nm"])
     acquisition = ptycho_figures.acquisition_table(
-        config["inventory"], fwhm_h, fwhm_v, config["bragg_angle_deg"])
+        config["inventory"], fwhm_h, fwhm_v, config["bragg_angle_deg"]
+    )
     metrics = ptycho_figures.metrics_table(
-        config["summary"], config["comparison"], acquisition)
-    crystal = [name for name in config["crystal1"]
-               if name in metrics.index and name != config["reference"]
-               and metrics.loc[name, "exposure_s"] < 0.05]
-    overlap = metrics.loc[crystal, ["kind", "overlap_pix", "fsc_band",
-                                    "dice"]].copy()
+        config["summary"], config["comparison"], acquisition
+    )
+    crystal = [
+        name
+        for name in config["crystal1"]
+        if name in metrics.index
+        and name != config["reference"]
+        and metrics.loc[name, "exposure_s"] < 0.05
+    ]
+    overlap = metrics.loc[
+        crystal, ["kind", "overlap_pix", "fsc_band", "dice"]
+    ].copy()
     overlap["failed_for_other_reason"] = (
-        overlap.index == config["failed_dataset"])
+        overlap.index == config["failed_dataset"]
+    )
     overlap = overlap.reset_index(drop=True)
     overlap.to_csv(os.path.join(PTYCHO_DATA, "overlap.csv"), index=False)
 
     strategies = pd.read_csv(config["strategies"])
     keep = strategies["run"].str.match(r"s_(uni|mix)_\dx\d$|s_full$")
-    strategies = strategies.loc[keep, ["run", "frame_fraction",
-                                       "fsc_band_P19", "dice_P19"]]
-    strategies = strategies.rename(columns={"fsc_band_P19": "fsc_band",
-                                            "dice_P19": "dice"})
-    strategies.to_csv(os.path.join(PTYCHO_DATA, "strategies.csv"),
-                      index=False)
+    strategies = strategies.loc[
+        keep, ["run", "frame_fraction", "fsc_band_P19", "dice_P19"]
+    ]
+    strategies = strategies.rename(
+        columns={"fsc_band_P19": "fsc_band", "dice_P19": "dice"}
+    )
+    strategies.to_csv(os.path.join(PTYCHO_DATA, "strategies.csv"), index=False)
 
     slices = {}
     for run, label in config["gallery_runs"]:
-        result = compare.load_run(os.path.join(config["strategy_dataset"],
-                                               run))
+        result = compare.load_run(
+            os.path.join(config["strategy_dataset"], run)
+        )
         mask, _ = compare.crystal_mask(result["obj"])
-        planes = ptycho_figures.central_slices(result["obj"],
-                                               result["voxel"], mask,
-                                               size=0.8e-6)
+        planes = ptycho_figures.central_slices(
+            result["obj"], result["voxel"], mask, size=0.8e-6
+        )
         peak = np.abs(result["obj"])[mask].max()
         for cut in (0, 2):
             amplitude, _, extent = planes[cut]
@@ -1222,9 +1576,14 @@ def figure_ptycho():
     for column, run in enumerate(runs):
         for row, cut in enumerate((0, 2)):
             ax = fig.add_subplot(top[row, column])
-            ax.imshow(slices[f"{run}_cut{cut}"], origin="lower",
-                      extent=slices[f"{run}_cut{cut}_extent"],
-                      cmap="viridis", vmin=0, vmax=1)
+            ax.imshow(
+                slices[f"{run}_cut{cut}"],
+                origin="lower",
+                extent=slices[f"{run}_cut{cut}_extent"],
+                cmap="viridis",
+                vmin=0,
+                vmax=1,
+            )
             ax.set_xticks([])
             ax.set_yticks([])
             for spine in ax.spines.values():
@@ -1235,34 +1594,58 @@ def figure_ptycho():
                     ax.set_title("a", loc="left", fontweight="bold")
             if row == 1 and column == 0:
                 ax.plot([80, 280], [60, 60], color="white", lw=1.5)
-                ax.text(180, 95, "200 nm", color="white", ha="center",
-                        fontsize=6)
+                ax.text(
+                    180, 95, "200 nm", color="white", ha="center", fontsize=6
+                )
 
     ax = fig.add_subplot(bottom[0])
-    for kind, marker, label in (("amesh", "o", "standard step scan"),
-                                ("step_mesh", "s", "low-overhead step scan")):
-        group = overlap[(overlap["kind"] == kind)
-                        & ~overlap["failed_for_other_reason"]]
-        ax.plot(group["overlap_pix"] * 100, group["fsc_band"], marker,
-                ms=4, label=label)
+    for kind, marker, label in (
+        ("amesh", "o", "standard step scan"),
+        ("step_mesh", "s", "low-overhead step scan"),
+    ):
+        group = overlap[
+            (overlap["kind"] == kind) & ~overlap["failed_for_other_reason"]
+        ]
+        ax.plot(
+            group["overlap_pix"] * 100,
+            group["fsc_band"],
+            marker,
+            ms=4,
+            label=label,
+        )
     failed = overlap[overlap["failed_for_other_reason"]]
-    ax.plot(failed["overlap_pix"] * 100, failed["fsc_band"], "o", ms=4,
-            mfc="none", mec="0.5")
+    ax.plot(
+        failed["overlap_pix"] * 100,
+        failed["fsc_band"],
+        "o",
+        ms=4,
+        mfc="none",
+        mec="0.5",
+    )
     ax.set_xlabel("real overlap along the beam (%)")
     ax.set_ylabel("FSC with the reference dataset")
     ax.legend(fontsize=6, frameon=False, loc="lower right")
     ax.set_title("b", loc="left", fontweight="bold")
 
     ax = fig.add_subplot(bottom[1])
-    for prefix, marker, label in (("s_uni_", "o", "uniform coarser grid"),
-                                  ("s_mix_", "s", "rolled grid")):
+    for prefix, marker, label in (
+        ("s_uni_", "o", "uniform coarser grid"),
+        ("s_mix_", "s", "rolled grid"),
+    ):
         rows = strategies[strategies["run"].str.startswith(prefix)]
         rows = rows.sort_values("frame_fraction")
-        ax.plot(rows["frame_fraction"], rows["fsc_band"], marker=marker,
-                ms=4, lw=0.8, label=label)
+        ax.plot(
+            rows["frame_fraction"],
+            rows["fsc_band"],
+            marker=marker,
+            ms=4,
+            lw=0.8,
+            label=label,
+        )
     full = strategies.loc[strategies["run"] == "s_full", "fsc_band"]
-    ax.axhline(float(full.iloc[0]), color="0.4", ls="--", lw=0.7,
-               label="all frames")
+    ax.axhline(
+        float(full.iloc[0]), color="0.4", ls="--", lw=0.7, label="all frames"
+    )
     ax.set_xscale("log")
     ax.set_xticks([1 / 16, 1 / 8, 1 / 4, 1 / 2])
     ax.set_xticklabels(["1/16", "1/8", "1/4", "1/2"])
@@ -1304,62 +1687,208 @@ def figure_deployment():
     italic = {"fontsize": 5.4, "style": "italic", "ha": "center"}
 
     # Toolkit kept by the beamline staff
-    ax.text(14, 59, "beamline toolkit (version control)", ha="center",
-            va="top", fontsize=6.8, fontweight="bold")
-    box(ax, 2, 45, 24, 7, "master skills\n(BCDI, ptychography, SXDM, pilot)",
-        skill_colour, size=5.6)
-    box(ax, 2, 33, 24, 7, "experiment template:\ninstructions, parameter "
-        "notebook", code_colour, size=5.6)
-    box(ax, 2, 21, 24, 7, "shared code + community packages\n(regression "
-        "test per detector)", code_colour, size=5.6)
-    box(ax, 2, 4, 24, 8, "read-only release\n+ environment module",
-        code_colour, size=5.8)
+    ax.text(
+        14,
+        59,
+        "beamline toolkit (version control)",
+        ha="center",
+        va="top",
+        fontsize=6.8,
+        fontweight="bold",
+    )
+    box(
+        ax,
+        2,
+        45,
+        24,
+        7,
+        "master skills\n(BCDI, ptychography, SXDM, pilot)",
+        skill_colour,
+        size=5.6,
+    )
+    box(
+        ax,
+        2,
+        33,
+        24,
+        7,
+        "experiment template:\ninstructions, parameter notebook",
+        code_colour,
+        size=5.6,
+    )
+    box(
+        ax,
+        2,
+        21,
+        24,
+        7,
+        "shared code + community packages\n(regression test per detector)",
+        code_colour,
+        size=5.6,
+    )
+    box(
+        ax,
+        2,
+        4,
+        24,
+        8,
+        "read-only release\n+ environment module",
+        code_colour,
+        size=5.8,
+    )
     arrow(ax, (14, 20.4), (14, 12.6))
     ax.text(19.5, 16, "released", **italic)
 
     # One experiment, one sandbox per user
-    ax.text(55, 59, "one experiment: a sandbox per user", ha="center",
-            va="top", fontsize=6.8, fontweight="bold")
-    ax.add_patch(FancyBboxPatch((37.5, 14.5), 44, 41,
-                                boxstyle="round,pad=0.4,rounding_size=2",
-                                fc="#f4f4f4", ec="0.55", lw=0.6, ls="--",
-                                zorder=0.2))
-    ax.add_patch(FancyBboxPatch((35, 12), 44, 41,
-                                boxstyle="round,pad=0.4,rounding_size=2",
-                                fc="white", ec="0.3", lw=0.7, ls="--",
-                                zorder=0.5))
+    ax.text(
+        55,
+        59,
+        "one experiment: a sandbox per user",
+        ha="center",
+        va="top",
+        fontsize=6.8,
+        fontweight="bold",
+    )
+    ax.add_patch(
+        FancyBboxPatch(
+            (37.5, 14.5),
+            44,
+            41,
+            boxstyle="round,pad=0.4,rounding_size=2",
+            fc="#f4f4f4",
+            ec="0.55",
+            lw=0.6,
+            ls="--",
+            zorder=0.2,
+        )
+    )
+    ax.add_patch(
+        FancyBboxPatch(
+            (35, 12),
+            44,
+            41,
+            boxstyle="round,pad=0.4,rounding_size=2",
+            fc="white",
+            ec="0.3",
+            lw=0.7,
+            ls="--",
+            zorder=0.5,
+        )
+    )
     ax.text(81, 54.3, "user B", fontsize=5.4, color="0.4", ha="right")
-    ax.text(37, 51.6, "user A: own agent in a sandbox, writes only here",
-            fontsize=5.6, style="italic", ha="left", va="top")
-    box(ax, 38, 38, 18, 8, "own copy of\nthe skills\n(may improve it)",
-        skill_colour, size=5.4)
-    box(ax, 59, 38, 18, 8, "instructions,\nparameter notebook\n"
-        "(source version)", user_colour, size=5.4)
-    box(ax, 38, 25, 18, 8, "feedback file:\ncorrections\nof the user",
-        user_colour, size=5.4)
-    box(ax, 59, 25, 18, 8, "logbook, notebooks\nand results\n"
-        "(code version)", user_colour, size=5.4)
-    ax.text(57, 17.5, "reads raw data   |   submits cluster jobs   |   "
-            "prepares\nbeamline commands, run by the scientist",
-            fontsize=5.1, ha="center", va="center", color="0.25")
+    ax.text(
+        37,
+        51.6,
+        "user A: own agent in a sandbox, writes only here",
+        fontsize=5.6,
+        style="italic",
+        ha="left",
+        va="top",
+    )
+    box(
+        ax,
+        38,
+        38,
+        18,
+        8,
+        "own copy of\nthe skills\n(may improve it)",
+        skill_colour,
+        size=5.4,
+    )
+    box(
+        ax,
+        59,
+        38,
+        18,
+        8,
+        "instructions,\nparameter notebook\n(source version)",
+        user_colour,
+        size=5.4,
+    )
+    box(
+        ax,
+        38,
+        25,
+        18,
+        8,
+        "feedback file:\ncorrections\nof the user",
+        user_colour,
+        size=5.4,
+    )
+    box(
+        ax,
+        59,
+        25,
+        18,
+        8,
+        "logbook, notebooks\nand results\n(code version)",
+        user_colour,
+        size=5.4,
+    )
+    ax.text(
+        57,
+        17.5,
+        "reads raw data   |   submits cluster jobs   |   "
+        "prepares\nbeamline commands, run by the scientist",
+        fontsize=5.1,
+        ha="center",
+        va="center",
+        color="0.25",
+    )
     arrow(ax, (26.6, 8), (34.4, 14))
-    ax.text(37, 8.2, "one command sets up the user's folders and starts "
-            "the agent", fontsize=5.4, style="italic", ha="left")
+    ax.text(
+        37,
+        8.2,
+        "one command sets up the user's folders and starts the agent",
+        fontsize=5.4,
+        style="italic",
+        ha="left",
+    )
 
     # Review after the beamtime
-    ax.text(91, 59, "after the beamtime", ha="center", va="top",
-            fontsize=6.8, fontweight="bold")
-    box(ax, 85, 30, 13.5, 12, "collect every\nuser's feedback\nand skill "
-        "changes\nagainst their\nrelease", review_colour, size=5.3)
-    box(ax, 85, 10, 13.5, 12, "review on a branch:\ngeneral rules\nto "
-        "master skills;\nvalues stay in\nthe experiment", review_colour,
-        size=5.3)
+    ax.text(
+        91,
+        59,
+        "after the beamtime",
+        ha="center",
+        va="top",
+        fontsize=6.8,
+        fontweight="bold",
+    )
+    box(
+        ax,
+        85,
+        30,
+        13.5,
+        12,
+        "collect every\nuser's feedback\nand skill "
+        "changes\nagainst their\nrelease",
+        review_colour,
+        size=5.3,
+    )
+    box(
+        ax,
+        85,
+        10,
+        13.5,
+        12,
+        "review on a branch:\ngeneral rules\nto "
+        "master skills;\nvalues stay in\nthe experiment",
+        review_colour,
+        size=5.3,
+    )
     arrow(ax, (82.2, 36), (84.2, 36))
     arrow(ax, (91.2, 29.4), (91.2, 22.6))
-    ax.plot([91.2, 91.2, 0.6, 0.6], [9.4, 1.0, 1.0, 48.5], color="0.25",
-            lw=0.6)
+    ax.plot(
+        [91.2, 91.2, 0.6, 0.6], [9.4, 1.0, 1.0, 48.5], color="0.25", lw=0.6
+    )
     arrow(ax, (0.6, 48.5), (1.5, 48.5))
-    ax.text(55, 2.0, "merged by the maintainer: the next release starts "
-            "from the improved skills", **italic)
+    ax.text(
+        55,
+        2.0,
+        "merged by the maintainer: the next release starts "
+        "from the improved skills",
+        **italic,
+    )
     save(fig, "fig5_deployment")
     return fig
