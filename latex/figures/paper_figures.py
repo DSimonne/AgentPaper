@@ -1122,8 +1122,7 @@ def figure_schematic():
 PTYCHO_DATA = os.path.join(DATA, "ptycho")
 
 
-def extract_ptycho_data(toolkit="/data/id01/inhouse/david/Packages/"
-                        "ClaudeID01"):
+def extract_ptycho_data(toolkit=None):
     """Write the small tables and slices behind Fig. 4 to ``data/ptycho``.
 
     Heavy (loads four 3D reconstructions, about 5 GB): run on a CPU node.
@@ -1133,21 +1132,22 @@ def extract_ptycho_data(toolkit="/data/id01/inhouse/david/Packages/"
     ``overlap.csv`` (real overlap along the beam, scan command and
     Fourier-shell correlation against the reference dataset, one row per
     dataset of the first crystal at the shortest exposure),
-    ``strategies.csv`` (emulated sparse samplings: fraction of frames and
+    ``strategies.csv`` (sparse samplings by subsampling the measured frames: fraction of frames and
     correlation against an independent dataset of the same crystal) and
     ``slices.npz`` (central amplitude slices of four reconstructions).
 
     Parameters
     ----------
-    toolkit : str
-        Folder of the toolkit that holds the ``ptycho`` module.
+    toolkit : str or None
+        Folder of the toolkit that holds the ``ptycho`` module; None reads
+        it from the key ``toolkit`` of ``data_paths.json`` (local).
 
     Returns
     -------
     None
     """
     import sys
-    sys.path.insert(0, toolkit)
+    sys.path.insert(0, toolkit or CONFIG["toolkit"])
     from ptycho import compare
     from ptycho import figures as ptycho_figures
 
@@ -1198,7 +1198,7 @@ def figure_ptycho():
     """Fig. 4: acquisition choices for Bragg ptychography from data.
 
     a, central amplitude slices of one crystal reconstructed from all
-    frames and from emulated sparse samplings (uniform and rolled grids)
+    frames and from subsets of its measured frames (uniform and rolled grids)
     of the same dataset; b, quality against the real overlap along the
     beam for the two scan commands; c, quality against the fraction of
     frames kept, uniform against rolled sampling. Reads only the files

@@ -1,6 +1,7 @@
 """Figures of the SXDM agent talk (in-house data only, no dataset names).
 
-usage: /data/id01/inhouse/david/envs/sxdm/bin/python make_figures.py
+usage: python make_figures.py (an environment with the sxdm package; the
+toolkit folder is read from the key "toolkit" of data_paths.json)
 """
 
 import json
@@ -15,12 +16,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-sys.path.insert(0, "/data/id01/inhouse/david/Packages/ClaudeID01")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "figures")
 # local data paths, git-ignored: nothing in the repo names the experiment
 with open(os.path.join(HERE, "data_paths.json")) as handle:
     PATHS = json.load(handle)
+sys.path.insert(0, PATHS["toolkit"])  # toolkit folder (local path)
 RAW = PATHS["raw"]
 ACCENT, GREY, DARK = "#1f5f99", "#6b7280", "#111827"
 plt.rcParams.update({"font.size": 13, "font.family": "DejaVu Sans"})

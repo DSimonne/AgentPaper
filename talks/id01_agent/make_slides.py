@@ -1,7 +1,7 @@
 """Talk: an AI agent in the ID01 analysis loop (BCDI, Bragg ptychography, SXDM).
 
 For the ID01 scientific staff and ESRF Data Science. 16:9 .pptx.
-usage: /gpfs/easy/data/id01/inhouse/david/rnice.cdiutils/bin/python3 make_slides.py
+usage: python make_slides.py (an environment with python-pptx)
 Run make_figures.py first. Numbers and their sources: NUMBERS.md.
 """
 
