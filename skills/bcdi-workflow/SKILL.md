@@ -24,8 +24,17 @@ description: Standard BCDI analysis of an experiment folder, raw data to strain,
 | 8 | Facets: `bcdi-facet-analysis` | facets notebook |
 | 9 | Notebooks; render and look at every slide | all |
 
+## Phasing: look, then decide
+- Prefer a per-scan recipe built from what the object does over blind batches: keep one PyNX object on a GPU, run short operator chains and look at each (cuts, histogram, observed vs calculated, LLK / free LLK, modulus fill, CV, low-amplitude fraction). Trace a few random starts stage by stage, then run the recipe from many starts with a gate.
+- LLK and free LLK do not separate a dense core in a weak halo from the right homogeneous object; rank and gate with modulus metrics as well.
+- The outcome is usually set after the first HIO block: gate starts on the fill there, threshold from the scan's own traces.
+- What helped: modulus smoothing inside the support in every HIO/RAAR cycle (strength per scan); the PSF in the second RAAR half and ER; a higher shrink-wrap threshold during HIO than afterwards when the HIO support runs away; longer chains for split or strongly strained peaks. Host-side homogenisation during HIO made it worse.
+- Judge shapes in 3D (support Dice after alignment, principal extents, three cuts at fixed positions with both outlines), never on one self-centred cut.
+- Detector gaps and bad pixels are always masked, also in methods whose loss has no mask (`bcdi-convexad`).
+- Strong phase or low photon count with visible fringes: `bcdi-convexad` (masked loss, alpha per particle, known-answer check), then ER and modes. If no convex uniform object fits, the crystal has domains or faults: say so.
+
 ## Code
-In the packages, next to existing methods: `cdiutils.analysis` (`get_depth_map`, `get_depth_profile`, `normalise_domains`, `dislocation.find_phase_vortices`, `pole_figure`), `cdiutils.facetanalysis.FacetDensityAnalyser`, `cdiutils.process.phaser.PyNXPhaser` (`coarse_to_fine_phasing`, `genetic_phasing`, `obj_noise`, `support_ceiling`, `homogenise`, PSF / `bandwidth_psf`). Keep methods that failed once; record per particle what helped. Large strained particles: a fixed model (SEM) hull and homogenisation helped; RL deconvolution, ceiling shrink-wrap, coarse-to-fine, genetic and ConvexAD starts did not.
+In the packages, next to existing methods: `cdiutils.analysis` (`get_depth_map`, `get_depth_profile`, `normalise_domains`, `dislocation.find_phase_vortices`, `pole_figure`), `cdiutils.facetanalysis.FacetDensityAnalyser`, `cdiutils.process.phaser.PyNXPhaser` (`coarse_to_fine_phasing`, `genetic_phasing`, `obj_noise`, `support_ceiling`, `homogenise`, PSF / `bandwidth_psf`). Keep methods that failed once; record per particle what helped. Large strained particles: a fixed model (SEM) hull and homogenisation helped; RL deconvolution, ceiling shrink-wrap, coarse-to-fine, genetic and ConvexAD starts (old package, unmasked, alpha not scanned) did not.
 
 ## Strain quantities
 - `dspacing`, `lattice_parameter`: absolute (peak position x (1 + local strain)); depend on the detector calibration.
