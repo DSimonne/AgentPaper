@@ -11,18 +11,23 @@ voxel on a grid half the data size (oversampling 2). Loss (Eq. 5, p. 6) = normal
 alpha x sum(support) + beta x TV(phase). Many restarts in parallel; the lowest loss wins;
 then ER refinement (p. 7, 14).
 
-## Code and environment
-- Use the JAX package (matteomasto/convexad, `convexad.reconstruct`), the published one. The
-  TensorFlow copy (`convexad_tf`) is older: do not judge the method on it.
-- x86 GPU job, in the GPU budget. The toolkit runs each step
-  (`convexad`, `refine`, `modes`, `score`) and writes npz + json, so the JAX and PyNX parts run
-  in their own environments.
+## Before starting
+- The method is the public JAX package `convexad` (github.com/matteomasto/convexad,
+  `convexad.reconstruct`). The TensorFlow copy (`convexad_tf`) is older: do not judge the
+  method on it.
+- Check that `convexad` and `jax` (with a GPU) import in the environment of the route in use,
+  and that PyNX imports where the ER refinement will run. If `convexad` does not import, say
+  so and stop: do not install it into a shared environment, ask who maintains it.
+- JAX runs on an x86 GPU partition (`compute.x86_gpu_partition`), never p9gpu; GPU jobs count in
+  the GPU budget. If ConvexAD and PyNX live in different environments, run
+  them as separate jobs that exchange the object as an npz (data shape, complex).
 
 ## Settings that matter (in this order)
 1. **Mask.** The package loss has no mask: detector gaps and bad pixels are fitted as data and
-   distort the outline (too thick, angular sides on a known plate). Always run with
-   a masked MAE (masked voxels left out of the MAE and zeroed), or inpaint the
-   gaps first. The authors inpaint before ConvexAD.
+   distort the outline (too thick, angular sides on a known plate). Before calling
+   `reconstruct`, replace `convexad.losses.mae` by an MAE over the unmasked voxels only
+   (sum(|Iobs - Icalc| w) / sum(Iobs w), w = 1 - mask; `fourier_loss` looks it up at trace
+   time) and set the masked voxels to zero; or inpaint the gaps first.
 2. **alpha (support-size weight), per particle.** The paper gives no value. The package
    default 0.8 multiplies the unnormalised voxel sum and empties the support; alpha = 0 lets
    the polyhedron grow several times too large at almost the same MAE. Scan alpha on a log grid
@@ -37,26 +42,28 @@ then ER refinement (p. 7, 14).
 ## Checks before trusting a result
 - **Known answer first:** run the same settings on a scan of the same session with a
   validated reconstruction; require the same object in 3D.
-- **Judge shape in 3D**, never on one cut centred on each object: support Dice after
-  shift/twin alignment, volume ratio, principal extents, and three cuts at fixed positions
-  with both outlines.
+- **Judge shape in 3D**, never on one cut centred on each object: after aligning the two
+  objects (integer shift and twin), compare the supports (Dice overlap, volume ratio,
+  extents along the principal axes) and draw three cuts at the same positions with both
+  outlines.
 - **Physical size:** the object must match the fringe spacing of the data (lambda D / p /
   period). An MAE minimum at an object far smaller than the fringes imply means the data are
   not a uniform convex crystal (domains, faults): stop, ConvexAD does not apply.
 - A flat MAE over a wide range of alpha (no minimum) means the same.
 - Loss values are not comparable to the paper's: score all runs and methods with one
-  normalised MAE (calculated intensity scaled to the observed total).
+  normalised MAE (calculated intensity scaled to the observed total, masked voxels left out).
 
 ## Refinement and final object
-- Keep the K best restarts (`--save-best 5`), refine each with 300 ER (support update every
-  50 cycles restricted to the border, InitPSF fwhm 0.5, tv 0.05, the mask passed to PyNX),
-  combine by mode decomposition, as for PyNX runs: compare modes with modes.
-- Do not add SmoothModulus to that ER: starting from the soft ConvexAD edge, it drags weak
+- Keep the K best restarts (`ReconstructionResult.all_params`, ranked by `all_losses`),
+  refine each with 300 ER (support update every 50 cycles restricted to the border, InitPSF
+  fwhm 0.5, tv 0.05, the mask passed to PyNX), combine by mode decomposition, as for PyNX runs:
+  compare modes with modes.
+- Do not add modulus smoothing to that ER: starting from the soft ConvexAD edge, it drags weak
   border voxels in and makes the modulus less homogeneous.
 - The package demo sets `support_update_border_n`, but `CDI_one_reconstruction` reads
   `update_border_n`: set the latter.
 - With a PSF, PyNX `LLK() * cdi` is wrong in PyNX <= 2026.2 (FFT scale missing in the PSF
-  convolution): report the in-loop LLK or use a PyNX version with the fix.
+  convolution): report the LLK printed during the cycles unless the PyNX in use has the fix.
 
 ## Limits
 Concave or detached multi-domain objects, twins and stacking-fault domains cannot be
