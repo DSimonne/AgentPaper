@@ -29,7 +29,7 @@ Give the user two or three variants (time vs angular sampling vs photons) with t
 - Fewer points at the same overlap is the main time saving: a field sized on the crystal halves the points of a generous one.
 
 ## step_mesh_3D (low overhead, use it)
-- Same quality as amesh at equal real overlap, ~2x cheaper per point (0.11-0.21 vs 0.20-0.31 s at 0.03 s); the gain shrinks on small grids (per-line overhead).
+- Same quality as amesh at equal real overlap, 1.5-1.8x cheaper per point (0.11-0.21 vs 0.20-0.31 s at 0.03 s); the gain shrinks on small grids (per-line overhead).
 - `ct()` before the first `step_mesh_3D`, otherwise frames are empty.
 - With `backnforth=True` an **even number of piy points**: an odd number stopped the macro.
 - No accumulation: the brightest pixel must stay below the counter depth per frame.

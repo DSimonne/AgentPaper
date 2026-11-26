@@ -1239,8 +1239,8 @@ def figure_ptycho():
                         fontsize=6)
 
     ax = fig.add_subplot(bottom[0])
-    for kind, marker, label in (("amesh", "o", "continuous-motion grid"),
-                                ("step_mesh", "s", "step-by-step grid")):
+    for kind, marker, label in (("amesh", "o", "standard step scan"),
+                                ("step_mesh", "s", "low-overhead step scan")):
         group = overlap[(overlap["kind"] == kind)
                         & ~overlap["failed_for_other_reason"]]
         ax.plot(group["overlap_pix"] * 100, group["fsc_band"], marker,
