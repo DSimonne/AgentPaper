@@ -11,7 +11,7 @@ Code: braggptycho (development branch, EasyBragg tutorials), driven by the toolk
 - `ptycho.reconstruct.submit(dataset, run, **recipe)`; series: `submit_series(datasets, run, chains=2)` (two GPUs; count the user's other sessions). Target `x86long` (>= 48 GB GPUs, 24 h); cvmfs PyNX 2026.1 Python, braggptycho from `PYTHONPATH`.
 - Outputs: `params.json`, `result.json` (ROI, angles, misfit, Poisson floor, timing), `object.npz`, `reconstruction.cxi/.npz`, `diag_*.png`. Record the braggptycho `git log -1` printed by the job.
 - Cost ~1.1-1.5 s per iteration for 40-65 positions x 101 angles (A40). ML memory = positions x angles x 256² x modes x 8 B; upsampling 2 doubles the angles.
-- GPU memory: braggptycho `Solver(release_inactive_engines=True)` (set by `ptycho.reconstruct`) keeps one engine on the device; without it >= 140 positions ran out of 48 GB. >= 270 positions: 80 GB GPU.
+- GPU memory: braggptycho `Solver(release_inactive_engines=True)` (set by `ptycho.reconstruct`) keeps one engine on the device; without it >= 140 positions ran out of 48 GB. ML on 310 positions x 101 angles x 256² needs ~54 GB: an 80 GB GPU (A100), 48 GB cards (A40, L40S) run out at the ML stage. 3 probe modes on >= 155 positions exceed 80 GB: a mini-batch ML (Muriithi et al., arXiv 2611.24232 (2026), Tables 5-6: memory set by the batch) would be needed.
 - Series always as dependency chains (`submit_series`); a resubmission without a dependency started six GPU jobs at once.
 - One probe mode for campaigns (memory, same model for all); test modes on one dataset.
 
@@ -27,6 +27,7 @@ Code: braggptycho (development branch, EasyBragg tutorials), driven by the toolk
 - **Thickness prior** (`object_thickness`): take the thickness from BCDI or SEM, never another crystal; ~10-20 % above it worked (too small collapses to a slab, too large degrades). If the extent along the slab normal reaches the prior, it is too small. Scan it (L-curve) on a crystal that reconstructs consistently.
 - **Probe defocus** (`focal_distance`): see `bp-probe`.
 - Upsampling 2 lowered the misfit without better FSC; 3 modes and longer chains changed nothing.
+- Recipe options (`ptycho.reconstruct`): `sampling` {"mode": "uniform" | "mixed", "factors": [s_fast, s_slow]} emulates sparse acquisitions from dense data, and sparse measured data use braggptycho `BPSetup(frame_weights=...)` (1 = measured; unmeasured frames left free); `fly_emulation`; `dead_time_correction` (no measurable gain once); `ml_noise_model = "poisson"` (Wu et al., Optica 11, 821 (2024), Eq. 3; worse than amplitude once: ringing).
 - On a strained crystal the thickness scan had no L-curve corner (run-to-run scatter of misfit/floor ~0.4) and the extent stopped following the prior: repeat runs before reading a corner; no prior gave consistent datasets.
 
 ## Reading the criterion

@@ -23,7 +23,8 @@ Give the user two or three variants (time vs angular sampling vs photons) with t
 ## Grid and overlap
 - Real overlap per direction = 1 - step / footprint; footprint along the beam (pix) FWHM_v / sin η, across (piy) FWHM_h. It is a FWHM measure: an FZP probe keeps much of its power in the tails.
 - `dmesh_3D` / `amesh` take n **intervals** (step = range/n); `step_mesh_3D` takes n **points** (step = range/(n-1)). Same arguments give a coarser step_mesh grid: compute overlaps from the step, never from a label. Both take eta as (range, intervals) centred on the current eta: n + 1 angles.
-- Aim at 60-70 % real overlap along the beam; below ~45 % artefacts appeared (stripes at the scan period, holes, cut sides). Agrees with Godard et al., PRB 84, 144109 (2011), pp. 7-8 (failures at smaller overlap); Chamard et al., Sci. Rep. 5, 9827 (2015) used 78 % (p. 7).
+- Aim at 50-70 % real overlap along the beam (Godard et al., PRB 84, 144109 (2011), pp. 7-8: failures at smaller overlap; Chamard et al., Sci. Rep. 5, 9827 (2015) used 78 %, p. 7). In one commissioning the measured low-overlap datasets (31-45 %) failed, but the same 38/40 % grid cut out of a dense dataset of the same crystal reconstructed well: those failures came from the datasets themselves (field position, amesh position errors), not overlap alone. Below ~20 % across or ~17 % along the beam a coarser grid failed outright.
+- Every grid line counts at the field edges: a coarser grid that drops the outermost line loses margin (a cut side).
 - Field = crystal + margin per side. A ~0.6 µm crystal reconstructed with 0.20-0.27 µm per side along the beam and ~0.22 µm across; 0.08-0.16 µm on a strained crystal did not (strain and margin not separated). Raster edges reconstruct worse (Li et al., Nat. Commun. 12, 7059 (2021), p. 5).
 - Fewer points at the same overlap is the main time saving: a field sized on the crystal halves the points of a generous one.
 
@@ -36,6 +37,17 @@ Give the user two or three variants (time vs angular sampling vs photons) with t
 - Two consecutive step_meshes failed once (acquisition chain / shutter trigger not reset): read back each dataset before the next.
 - Dry-run 3 angles at the planned exposure: positions recorded, frames not empty, time per point.
 
+## Fewer frames: rolled sparse sampling
+- T. Li, J. Li, P. Li, Optica 13, 2408 (2026), Sec. 2B, pp. 2409-2410: measure every s-th grid point per angle and shift the sparse grid by one raw step at each successive angle, so that s_pix x s_piy angles cover the full grid; ~10 % of the dose matched the dense reference at ~40 % overlap (p. 2411).
+- Emulated on two dense ID01 datasets of one crystal (frame weights, same recipe, each compared with the other): the rolled grid stayed close to full quality down to 1/8 of the frames (FSC band 0.69-0.75 vs 0.79) and degraded but kept the crystal at 1/16 (0.56-0.74, Dice >= 0.98); a coarser grid holding as many or more frames was worse every time (1/8: 0.43-0.54; 1/16: 0.06-0.44, once failed). Single runs, scatter ~0.05.
+- Commands: `BraggPtychoPlan.rolled_commands((s_pix, s_piy), fly=False)` prints a BLISS loop with one relative `dmesh` (or `dsxdm`) per angle; each scan adds its start overhead, so measure it on a dry run. Plan the full grid at 70-80 % overlap, then roll 2x2 to 4x4. Reconstruct with `sampling` / braggptycho `frame_weights` (`bp-reconstruction`).
+
+## Continuous (fly) scanning
+- ID01 continuous maps (`asxdm`/`dsxdm`, first motor fast, n = points) cost ~1.5-5 ms beyond the exposure per point, step_mesh 80-180 ms: a fly map at 0.03 s would be ~3-6x faster than step_mesh. The Maxipix reads out in 290 µs (280-1400 Hz, Ponchut et al., JINST 6, C01069 (2011), abstract).
+- Each frame integrates the probe over the travel = one step (Pelz et al., APL 105, 251101 (2014), Eq. 7, p. 251101-2); blur is modelled by probe modes (Huang et al., Sci. Rep. 5, 9074 (2015)). Keep the travel per frame a small fraction of the footprint along the fast axis: 1 µm on a ~10 µm probe needed 12 modes and still lost resolution, 250 nm worked (Pelz, pp. 251101-3/4); the slow-axis spacing matters little.
+- Emulated from a dense dataset (frames summed and thinned to one exposure): travel ~0.2 footprint cost ~0.1 in FSC band against the static scan; larger travels were inconsistent between runs; 3 probe modes did not help where they fit in memory. Use the recorded encoder positions (acceleration at line starts).
+- Continuous rocking in BCDI cut the scan time by 30 % with the same result (Li et al., Sci. Rep. 10, 12760 (2020), Table 1, p. 2), with partial-coherence modelling (Methods).
+
 ## Rocking range and step
 - Range: the rocking curve down to ~1 % of its peak (tails + side peaks), centred on the curve, not on the aligned eta. Only 10-15 of 101 angles over 1° held > 10 % of the photons on a ~0.6 µm crystal.
 - Step: Li et al. 2021, Eq. 12 (p. 11): Δθ <= λ / (2 cos θB [T cos 2θB + W cos θB]), T the thickness, **W the window that holds the probe with its tails** (p. 10: W ~1.7 µm for their 0.005° step; tails beyond it alias). With the FWHM as W the bound is several times too loose. A coarser step needs braggptycho `upsampling` (virtual angles, p. 11); upsampling 2 on a 0.01° scan lowered the misfit without a better FSC.
@@ -44,7 +56,7 @@ Give the user two or three variants (time vs angular sampling vs photons) with t
 - 11810 counts per pixel and frame without accumulation (sec. 3.5, p. 6); dead time 1.2 µs, non-paralysable, loss = N x 1.2e-6 at N counts/s (sec. 3.3, p. 5): 10 % loss at ~83 kcts/s. Put `counter_depth`, `dead_time`, `max_dead_time_loss` in `detector`.
 - The peak pixel reached 2-3e5 counts/s with a focused FZP beam (24-34 % loss, visibly non-linear): add filters until a `ct` at the peak is below the limit, then raise the exposure to recover the photons (keep step_mesh frames below 11810 counts). Filters change the photons per frame by their transmission: compare datasets only with it known.
 - Each scan records its attenuators (`instrument/filt*/position`, 1 = in, and `transmission` at the scan energy); the inventory reports `transmission` and `filters` per dataset. A filter put in mid-beamtime stays in for the later datasets unless removed: read it back, never assume. The same crystal and grid once gave the same peak rate with and without a 0.38 filter on another day (incident flux changed): measure the rate, never scale it.
-- Longer exposure (0.1-1 s unattenuated) did not give better objects than 0.03 s: systematic errors (probe, positions, dead time, drift over long scans) dominate before photon noise. Prefer more positions or angles, and short datasets.
+- Longer exposure (0.1-1 s, with a 0.38 filter: ~ the photons of 0.03 s without) did not give better objects than 0.03 s: systematic errors (probe, positions, dead time, drift over long scans) dominate before photon noise. Prefer more positions or angles, and short datasets.
 - Compare exposures at equal total scattered photons and equal attenuation.
 
 ## Drift and crystal

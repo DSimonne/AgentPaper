@@ -27,14 +27,18 @@ Skills: `bp-acquisition`, `bp-probe`, `bp-reconstruction`. Code: the toolkit's `
 | 8 | Summary notebook (`ptycho.figures`), every slide rendered | all |
 
 ## What is known (one commissioning: FZP probe ~170 nm, mildly strained ~0.6 µm crystal; rests on that crystal)
-- **Overlap** along the beam: quality plateaus above ~48 % real overlap (FSC 0.66-0.79, Dice >= 0.97); 31 % gives stripes, 7 % holes, 38 % a cut side that longer reconstructions do not rescue. Aim at 60-70 % (agrees with Godard et al., PRB 84, 144109 (2011), pp. 7-8). Logbook overlap labels for step_mesh were wrong (counting): recompute.
+- **Overlap** along the beam: datasets measured at >= 48 % real overlap gave FSC 0.66-0.79, Dice >= 0.97; measured ones at 7-45 % failed (holes, stripes, cut side), but grids of 38/40 % cut out of a dense dataset reconstructed well: those failures were dataset problems (field, positions), not overlap alone. Aim at 50-70 % (Godard et al., PRB 84, 144109 (2011), pp. 7-8). Logbook overlap labels for step_mesh were wrong (counting): recompute.
+- **Fewer frames**: a sparse grid rolled by one step per angle (Li et al., Optica 13, 2408 (2026)) stayed close to full quality down to 1/8 of the frames in emulation on two datasets and kept the crystal at 1/16; a coarser grid of the same dose was worse every time (`bp-acquisition`).
+- **Fly scanning**: ID01 continuous maps cost ms per point instead of 0.1-0.2 s; emulated blur of ~0.2 footprint per frame cost ~0.1 in FSC band. Not measured in Bragg geometry yet.
 - **Scan mode**: step_mesh equals amesh at equal real overlap and is ~2x cheaper per point; its pitfalls are acquisition ones (`bp-acquisition`).
-- **Exposure**: 0.1-1 s (unattenuated, ~20 % dead-time loss) was not better than 0.03 s; misfit/floor grew (systematic errors dominate). Spend time on positions and angles; attenuate the peak below the dead-time limit (`bp-acquisition`).
+- **Exposure**: 0.1-1 s (with a 0.38 filter, ~20 % dead-time loss) was not better than 0.03 s without filter; misfit/floor grew (systematic errors dominate). Spend time on positions and angles; attenuate the peak below the dead-time limit (`bp-acquisition`).
 - **Rocking step**: 0.01° was measured; with the real probe window Eq. 12 of Li et al. (2021) asks ~0.003°. Untested candidate for the internal bands of long datasets (tails alias, Li et al., p. 10); drift was measured and does not explain them.
 - **Thickness prior and probe defocus** matter more than overlap above 50 %.
 - **BCDI of the same crystal** matched shape, volume, thickness and validated the calibration: measure a BCDI rocking curve on every ptycho crystal (thickness prior, independent answer).
 - A strained crystal with small field margins never reconstructed consistently; strain and margin were not separated.
-- Drift 1-4 nm/min, not refined by the 3D model: keep datasets short. Per-angle refinement found ~50 nm along the beam over the bright angles (drift maps ~30 nm), misfit -0.05 %.
+- Drift 1-4 nm/min, not refined by the 3D model: keep datasets short.
+- Maxipix dead-time correction (up to ~34 % loss at the brightest pixels) did not change the object measurably; Poisson ML was worse than the amplitude term (ringing).
+- Internal bands of long amesh datasets weakened when only every 3rd line along the beam was used: per-line position errors (amesh records nominal positions) are a candidate, not tested. Per-angle refinement found ~50 nm along the beam over the bright angles (drift maps ~30 nm), misfit -0.05 %.
 - The second exposure series turned out to be the first crystal again (same shape and rocking curve): check crystal identity before comparing.
 
 ## Rules
