@@ -53,7 +53,7 @@
 \section*{Supplementary Table 1}
 \begin{table}[H]
 \centering\small
-\caption{\textbf{From packages to skills.} The community packages the agent used for each kind of analysis, the skills that now carry the judgement around them, and the code the agent added. Additions were committed to branches of the authors' forks for review (Methods).}
+\caption{\textbf{From packages to skills.} The packages the agent used for each kind of analysis, the skills that now carry the judgement around them, and the code the agent added. Additions were committed to branches of the authors' forks for review (Methods).}
 \label{tab:skills}
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X@{}}
 \toprule
@@ -63,7 +63,7 @@ PyNX~\cite{pynx} & GPU phase retrieval, mode decomposition; probe reconstruction
 cdiutils~\cite{cdiutils} & BCDI pipeline from frames to strain, facet analysis & bcdi-workflow, bcdi-surface, bcdi-facet-analysis & Coarse-to-fine and genetic phasing, bounded supports, transfer function, depth profiles, facet density, phase-vortex detection \\
 bcdi~\cite{bcdi}, Gwaihir~\cite{gwaihir} & Earlier BCDI pipeline and its interface & none (read for conventions) & None \\
 alienclustering~\cite{alienclustering}, ConvexAD~\cite{masto2026convexad} & Removal of parasitic Bragg peaks; convex polyhedral support & bcdi-alien-clustering, bcdi-convexad & Clustering moved into cdiutils; for ConvexAD, a masked loss, a per-particle size weight and a reproduction of its simulations \\
-braggptycho~\cite{braggptycho} & Three-dimensional Bragg ptychography on GPUs & bp-workflow, bp-acquisition, bp-reconstruction & Per-angle refinement, release of inactive GPU engines, a transform fix \\
+In-house code (not yet published) & Three-dimensional Bragg ptychography on GPUs & bp-workflow, bp-acquisition, bp-reconstruction & Per-angle refinement, release of inactive GPU engines, a transform fix \\
 sxdm, XSOCS~\cite{chahine2014} & SXDM file access, maps, reciprocal space & six sxdm-* skills & Five-dimensional and three-reflection scripts written at the beamline, as package modules, campaign steps, notebook templates \\
 Beamline control & Instrument control (run by the scientist) & pilot-id01 & User script for visiting, aligning and measuring particles, tested on a mock session \\
 \bottomrule

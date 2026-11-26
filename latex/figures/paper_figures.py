@@ -913,7 +913,7 @@ def draw_schematic(ax):
     )
     packages = [
         "PyNX, cdiutils,\nalienclustering, ConvexAD",
-        "PyNX (probe),\nbraggptycho",
+        "PyNX (probe),\nin-house code",
         "sxdm, XSOCS,\nid01-core",
         "beamline control\n(run by the scientist)",
     ]
