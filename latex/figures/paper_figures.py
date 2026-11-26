@@ -391,7 +391,7 @@ def show_peak(ax, folder, asymmetry, half_width=40):
 
 
 def figure_figures_of_merit():
-    """Fig. 4: the hard strained case and the figures of merit it led to.
+    """Supplementary Fig. 2: the hard strained case and the figures of merit it led to.
 
     Row 1: the Bragg peak of the strongly strained particle in a low-
     and a high-asymmetry state, and the asymmetry index of every final
@@ -521,7 +521,7 @@ def figure_figures_of_merit():
                  label="amplitude")
     fig.colorbar(strain_image, ax=bottom, shrink=0.8, pad=0.01,
                  label="het. strain (%)")
-    save(fig, "fig4_figures_of_merit")
+    save(fig, "figS2_figures_of_merit")
     return fig
 
 
@@ -736,93 +736,6 @@ def draw_schematic(ax):
     arrow(ax, (37, 7.8), (37, 11.4), "")
     ax.text(51, 9.6, "condensed\ninto skills", ha="center", fontsize=5.2,
             style="italic")
-
-
-def figure_hierarchy():
-    """Supplementary Fig. 2: how the record is organised and shared.
-
-    Three columns: what the scientist's sessions read (rules, memory,
-    master skills, published copy), what each user of an experiment gets
-    in their own folders (instruction file, parameter notebook, own copy
-    of the skills, feedback file, logbook and results; Claude confined to
-    these folders) and the shared code (repository, read-only releases
-    with their module, community packages). Arrows show the copies, the
-    reads and the feedback review. Drawn by hand: no data are read.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        The figure, also saved in this folder.
-    """
-    fig, ax = plt.subplots(figsize=(7.2, 3.8))
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 62)
-    ax.axis("off")
-    rule_colour = "#eeeeee"
-    skill_colour = "#fde0c5"
-    experiment_colour = "#e2f0d9"
-    code_colour = "#dbe9f6"
-
-    # Column titles
-    for x, title in ((16, "the scientist's sessions"),
-                     (50, "one user of one experiment"),
-                     (84, "shared code")):
-        ax.text(x, 61, title, ha="center", va="top", fontsize=7,
-                fontweight="bold")
-
-    # The scientist: rules, memory, master and published skills
-    box(ax, 4, 47, 24, 7, "instruction file:\nrules of conduct",
-        rule_colour)
-    box(ax, 4, 35, 24, 7, "memory files:\nfacts and state of each project",
-        rule_colour)
-    box(ax, 4, 18, 24, 7, "master skills\n(version-controlled)",
-        skill_colour)
-    box(ax, 4, 0.5, 24, 6, "published copy of the skills\n(anonymised)",
-        skill_colour)
-
-    # One user: own folders, own Claude in a sandbox
-    box(ax, 36, 46, 28, 9, "instruction file and parameter\nnotebook "
-        "(detector, calibration,\nsamples), source version",
-        experiment_colour, size=5.6)
-    box(ax, 36, 34, 28, 7, "logbook and results\n"
-        "(each with the code version)", experiment_colour)
-    box(ax, 36, 18, 28, 9, "the user's own copy of the skills\n"
-        "and feedback file (may change)", skill_colour)
-    ax.text(54, 14.2, "Claude in a sandbox: writes only\nin this user's "
-            "folders", ha="center", va="top", fontsize=5.2, style="italic")
-
-    # Shared code: repository, releases and packages
-    box(ax, 72, 46, 24, 9, "one repository\n(no experiment values;\n"
-        "regression test per detector)", code_colour, size=5.6)
-    box(ax, 72, 31, 24, 8, "read-only release\n+ module (what users run)",
-        code_colour)
-    box(ax, 72, 14, 24, 7, "community packages\n(cdiutils, PyNX, sxdm, ...)",
-        code_colour)
-
-    # Reads, writes, copies and the feedback review
-    arrow(ax, (84, 45.4), (84, 39.6), "")
-    ax.text(89.5, 42.5, "released", ha="center", fontsize=5.2,
-            style="italic")
-    arrow(ax, (71.4, 35), (64.6, 50), "")
-    ax.text(68, 45.5, "sets up", ha="center", fontsize=5.2, style="italic")
-    arrow(ax, (71.4, 34), (64.6, 37.5), "")
-    ax.text(68, 32, "reads,\nwrites", ha="center", fontsize=5.2,
-            style="italic")
-    arrow(ax, (84, 30.4), (84, 21.6), "")
-    ax.text(89, 26, "matures\ninto", ha="center", fontsize=5.2,
-            style="italic")
-    arrow(ax, (28.6, 23.5), (35.4, 23.5), "")
-    ax.text(32, 27.5, "copied at\nset-up", ha="center", fontsize=5.2,
-            style="italic")
-    arrow(ax, (35.4, 19), (28.6, 19), "", curved=-0.4)
-    ax.text(30.5, 16, "reviewed after the\nbeamtime, lessons\nfolded back "
-            "(not yet done)", ha="center", va="top", fontsize=5.2,
-            style="italic")
-    arrow(ax, (10, 17.4), (10, 7.1), "")
-    ax.text(14.5, 12, "sanitised", ha="center", fontsize=5.2,
-            style="italic")
-    save(fig, "figS2_hierarchy")
-    return fig
 
 
 def comparison_numbers(table):
@@ -1200,4 +1113,253 @@ def figure_schematic():
     draw_schematic(ax_scheme)
     ax_scheme.set_title("e", loc="left", fontweight="bold")
     save(fig, "fig1_schematic")
+    return fig
+
+
+# ------------------------------------------------------------------
+# Bragg ptychography (Fig. 4) and deployment to users (Fig. 5)
+# ------------------------------------------------------------------
+PTYCHO_DATA = os.path.join(DATA, "ptycho")
+
+
+def extract_ptycho_data(toolkit="/data/id01/inhouse/david/Packages/"
+                        "ClaudeID01"):
+    """Write the small tables and slices behind Fig. 4 to ``data/ptycho``.
+
+    Heavy (loads four 3D reconstructions, about 5 GB): run on a CPU node.
+    Reads the agent's tables and reconstructions of the commissioning
+    experiment (paths in ``data_paths.json``, key ``ptycho``) with the
+    toolkit's ``ptycho`` module, and writes:
+    ``overlap.csv`` (real overlap along the beam, scan command and
+    Fourier-shell correlation against the reference dataset, one row per
+    dataset of the first crystal at the shortest exposure),
+    ``strategies.csv`` (emulated sparse samplings: fraction of frames and
+    correlation against an independent dataset of the same crystal) and
+    ``slices.npz`` (central amplitude slices of four reconstructions).
+
+    Parameters
+    ----------
+    toolkit : str
+        Folder of the toolkit that holds the ``ptycho`` module.
+
+    Returns
+    -------
+    None
+    """
+    import sys
+    sys.path.insert(0, toolkit)
+    from ptycho import compare
+    from ptycho import figures as ptycho_figures
+
+    config = CONFIG["ptycho"]
+    os.makedirs(PTYCHO_DATA, exist_ok=True)
+    fwhm_h, fwhm_v = (value * 1e-9 for value in config["probe_fwhm_nm"])
+    acquisition = ptycho_figures.acquisition_table(
+        config["inventory"], fwhm_h, fwhm_v, config["bragg_angle_deg"])
+    metrics = ptycho_figures.metrics_table(
+        config["summary"], config["comparison"], acquisition)
+    crystal = [name for name in config["crystal1"]
+               if name in metrics.index and name != config["reference"]
+               and metrics.loc[name, "exposure_s"] < 0.05]
+    overlap = metrics.loc[crystal, ["kind", "overlap_pix", "fsc_band",
+                                    "dice"]].copy()
+    overlap["failed_for_other_reason"] = (
+        overlap.index == config["failed_dataset"])
+    overlap = overlap.reset_index(drop=True)
+    overlap.to_csv(os.path.join(PTYCHO_DATA, "overlap.csv"), index=False)
+
+    strategies = pd.read_csv(config["strategies"])
+    keep = strategies["run"].str.match(r"s_(uni|mix)_\dx\d$|s_full$")
+    strategies = strategies.loc[keep, ["run", "frame_fraction",
+                                       "fsc_band_P19", "dice_P19"]]
+    strategies = strategies.rename(columns={"fsc_band_P19": "fsc_band",
+                                            "dice_P19": "dice"})
+    strategies.to_csv(os.path.join(PTYCHO_DATA, "strategies.csv"),
+                      index=False)
+
+    slices = {}
+    for run, label in config["gallery_runs"]:
+        result = compare.load_run(os.path.join(config["strategy_dataset"],
+                                               run))
+        mask, _ = compare.crystal_mask(result["obj"])
+        planes = ptycho_figures.central_slices(result["obj"],
+                                               result["voxel"], mask,
+                                               size=0.8e-6)
+        peak = np.abs(result["obj"])[mask].max()
+        for cut in (0, 2):
+            amplitude, _, extent = planes[cut]
+            slices[f"{run}_cut{cut}"] = amplitude / peak
+            slices[f"{run}_cut{cut}_extent"] = np.asarray(extent)
+        slices[f"{run}_label"] = np.asarray(label)
+    np.savez_compressed(os.path.join(PTYCHO_DATA, "slices.npz"), **slices)
+
+
+def figure_ptycho():
+    """Fig. 4: acquisition choices for Bragg ptychography from data.
+
+    a, central amplitude slices of one crystal reconstructed from all
+    frames and from emulated sparse samplings (uniform and rolled grids)
+    of the same dataset; b, quality against the real overlap along the
+    beam for the two scan commands; c, quality against the fraction of
+    frames kept, uniform against rolled sampling. Reads only the files
+    written by :func:`extract_ptycho_data`.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure, also saved in this folder.
+    """
+    slices = np.load(os.path.join(PTYCHO_DATA, "slices.npz"))
+    overlap = pd.read_csv(os.path.join(PTYCHO_DATA, "overlap.csv"))
+    strategies = pd.read_csv(os.path.join(PTYCHO_DATA, "strategies.csv"))
+    runs = [run for run, _ in CONFIG["ptycho"]["gallery_runs"]]
+
+    fig = plt.figure(figsize=(7.2, 6.4))
+    grid = fig.add_gridspec(2, 1, height_ratios=(1.75, 1.0), hspace=0.22)
+    top = grid[0].subgridspec(2, len(runs), wspace=0.04, hspace=0.04)
+    bottom = grid[1].subgridspec(1, 2, wspace=0.32)
+
+    for column, run in enumerate(runs):
+        for row, cut in enumerate((0, 2)):
+            ax = fig.add_subplot(top[row, column])
+            ax.imshow(slices[f"{run}_cut{cut}"], origin="lower",
+                      extent=slices[f"{run}_cut{cut}_extent"],
+                      cmap="viridis", vmin=0, vmax=1)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for spine in ax.spines.values():
+                spine.set_visible(False)
+            if row == 0:
+                ax.set_title(str(slices[f"{run}_label"]), fontsize=7)
+                if column == 0:
+                    ax.set_title("a", loc="left", fontweight="bold")
+            if row == 1 and column == 0:
+                ax.plot([80, 280], [60, 60], color="white", lw=1.5)
+                ax.text(180, 95, "200 nm", color="white", ha="center",
+                        fontsize=6)
+
+    ax = fig.add_subplot(bottom[0])
+    for kind, marker, label in (("amesh", "o", "continuous-motion grid"),
+                                ("step_mesh", "s", "step-by-step grid")):
+        group = overlap[(overlap["kind"] == kind)
+                        & ~overlap["failed_for_other_reason"]]
+        ax.plot(group["overlap_pix"] * 100, group["fsc_band"], marker,
+                ms=4, label=label)
+    failed = overlap[overlap["failed_for_other_reason"]]
+    ax.plot(failed["overlap_pix"] * 100, failed["fsc_band"], "o", ms=4,
+            mfc="none", mec="0.5")
+    ax.set_xlabel("real overlap along the beam (%)")
+    ax.set_ylabel("FSC with the reference dataset")
+    ax.legend(fontsize=6, frameon=False, loc="lower right")
+    ax.set_title("b", loc="left", fontweight="bold")
+
+    ax = fig.add_subplot(bottom[1])
+    for prefix, marker, label in (("s_uni_", "o", "uniform coarser grid"),
+                                  ("s_mix_", "s", "rolled grid")):
+        rows = strategies[strategies["run"].str.startswith(prefix)]
+        rows = rows.sort_values("frame_fraction")
+        ax.plot(rows["frame_fraction"], rows["fsc_band"], marker=marker,
+                ms=4, lw=0.8, label=label)
+    full = strategies.loc[strategies["run"] == "s_full", "fsc_band"]
+    ax.axhline(float(full.iloc[0]), color="0.4", ls="--", lw=0.7,
+               label="all frames")
+    ax.set_xscale("log")
+    ax.set_xticks([1 / 16, 1 / 8, 1 / 4, 1 / 2])
+    ax.set_xticklabels(["1/16", "1/8", "1/4", "1/2"])
+    ax.minorticks_off()
+    ax.set_xlabel("fraction of frames kept (dose and time)")
+    ax.set_ylabel("FSC with an independent dataset")
+    ax.legend(fontsize=6, frameon=False, loc="lower right")
+    ax.set_title("c", loc="left", fontweight="bold")
+    save(fig, "fig4_ptycho")
+    return fig
+
+
+def figure_deployment():
+    """Fig. 5: how the skills reach users and how their corrections return.
+
+    Left, the maintained toolkit (master skills, experiment template,
+    shared code) and its read-only release; centre, one experiment with a
+    sandbox per user (own folders, own copy of the skills, parameter
+    notebook, feedback file, logbook and results; reads raw data, submits
+    cluster jobs); right, the review after the beamtime that folds
+    general lessons back into the master skills. Drawn by hand: no data
+    are read.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure, also saved in this folder.
+    """
+    from matplotlib.patches import FancyBboxPatch
+
+    fig, ax = plt.subplots(figsize=(7.2, 3.9))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 60)
+    ax.axis("off")
+    skill_colour = "#fde0c5"
+    code_colour = "#dbe9f6"
+    user_colour = "#e2f0d9"
+    review_colour = "#eeeeee"
+    italic = {"fontsize": 5.4, "style": "italic", "ha": "center"}
+
+    # Toolkit kept by the beamline staff
+    ax.text(14, 59, "beamline toolkit (version control)", ha="center",
+            va="top", fontsize=6.8, fontweight="bold")
+    box(ax, 2, 45, 24, 7, "master skills\n(BCDI, ptychography, SXDM, pilot)",
+        skill_colour, size=5.6)
+    box(ax, 2, 33, 24, 7, "experiment template:\ninstructions, parameter "
+        "notebook", code_colour, size=5.6)
+    box(ax, 2, 21, 24, 7, "shared code + community packages\n(regression "
+        "test per detector)", code_colour, size=5.6)
+    box(ax, 2, 4, 24, 8, "read-only release\n+ environment module",
+        code_colour, size=5.8)
+    arrow(ax, (14, 20.4), (14, 12.6))
+    ax.text(19.5, 16, "released", **italic)
+
+    # One experiment, one sandbox per user
+    ax.text(55, 59, "one experiment: a sandbox per user", ha="center",
+            va="top", fontsize=6.8, fontweight="bold")
+    ax.add_patch(FancyBboxPatch((37.5, 14.5), 44, 41,
+                                boxstyle="round,pad=0.4,rounding_size=2",
+                                fc="#f4f4f4", ec="0.55", lw=0.6, ls="--",
+                                zorder=0.2))
+    ax.add_patch(FancyBboxPatch((35, 12), 44, 41,
+                                boxstyle="round,pad=0.4,rounding_size=2",
+                                fc="white", ec="0.3", lw=0.7, ls="--",
+                                zorder=0.5))
+    ax.text(81, 54.3, "user B", fontsize=5.4, color="0.4", ha="right")
+    ax.text(37, 51.6, "user A: own agent in a sandbox, writes only here",
+            fontsize=5.6, style="italic", ha="left", va="top")
+    box(ax, 38, 38, 18, 8, "own copy of\nthe skills\n(may improve it)",
+        skill_colour, size=5.4)
+    box(ax, 59, 38, 18, 8, "instructions,\nparameter notebook\n"
+        "(source version)", user_colour, size=5.4)
+    box(ax, 38, 25, 18, 8, "feedback file:\ncorrections\nof the user",
+        user_colour, size=5.4)
+    box(ax, 59, 25, 18, 8, "logbook, notebooks\nand results\n"
+        "(code version)", user_colour, size=5.4)
+    ax.text(57, 17.5, "reads raw data   |   submits cluster jobs   |   "
+            "prepares\nbeamline commands, run by the scientist",
+            fontsize=5.1, ha="center", va="center", color="0.25")
+    arrow(ax, (26.6, 8), (34.4, 14))
+    ax.text(37, 8.2, "one command sets up the user's folders and starts "
+            "the agent", fontsize=5.4, style="italic", ha="left")
+
+    # Review after the beamtime
+    ax.text(91, 59, "after the beamtime", ha="center", va="top",
+            fontsize=6.8, fontweight="bold")
+    box(ax, 85, 30, 13.5, 12, "collect every\nuser's feedback\nand skill "
+        "changes\nagainst their\nrelease", review_colour, size=5.3)
+    box(ax, 85, 10, 13.5, 12, "review on a branch:\ngeneral rules\nto "
+        "master skills;\nvalues stay in\nthe experiment", review_colour,
+        size=5.3)
+    arrow(ax, (82.2, 36), (84.2, 36))
+    arrow(ax, (91.2, 29.4), (91.2, 22.6))
+    ax.plot([91.2, 91.2, 0.6, 0.6], [9.4, 1.0, 1.0, 48.5], color="0.25",
+            lw=0.6)
+    arrow(ax, (0.6, 48.5), (1.5, 48.5))
+    ax.text(55, 2.0, "merged by the maintainer: the next release starts "
+            "from the improved skills", **italic)
+    save(fig, "fig5_deployment")
     return fig
