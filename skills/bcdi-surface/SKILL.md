@@ -7,6 +7,8 @@ description: Choose the BCDI isosurface per particle and check the surface voxel
 
 Decide per particle, from its own data, and state what the choice rests on.
 
+Two postprocessings of one mode (same isosurface and flip): the main outputs use the bulk-strain window (`postprocessing.apodize_strain`, strong: quiet strain, wide edge, dome-shaped modulus); `surface_<window>/` uses the surface window (`postprocessing.apodize_surface`, weak: sharp edge, flat modulus, more fine strain texture). Surfaces, facets, shape and volume from the surface set; bulk strain and d-spacing from the main set. Compare windows by edge width (volume between 0.2 and 0.8 of the bulk amplitude / area at 0.5) and bulk amplitude spread, per particle.
+
 1. Start at the left foot of the bulk amplitude peak (cdiutils `find_isosurface`).
 2. Compare support and amplitude cuts with the outline (convex hull at the steepest edge, ~0.4). Lower the level if the foot crops the edge.
 3. Several domains (twin, planar gap): the support must never bridge the gap (a bridged boundary shows as a high-strain stripe). Either

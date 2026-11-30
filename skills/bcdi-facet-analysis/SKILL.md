@@ -5,7 +5,7 @@ description: Find and index BCDI facets from the surface-normal density, treat i
 
 # Facet analysis
 
-Only after QC and `bcdi-surface`. Needs `FacetDensityAnalyser`, not in the released cdiutils (0.2.1): check it imports first; if not, say so and stop. Code: `cdiutils.facetanalysis.FacetDensityAnalyser` (`analyse`, `from_reference`, `statistics`, `scan_peaks`, `summarise`, `persistent_new_facets`, plots); the notebook only calls these. Reference scan = `facet_reference` in `particles.json`.
+Only after QC and `bcdi-surface`. Read the surface postprocessing (`S<scan>/surface_<window>/`, weak window, experiment parameter `postprocessing.apodize_surface`), not the main outputs: a strong apodization widens the edge and rounds facets (`surface_post.py` adds the set to existing results). Needs `FacetDensityAnalyser`, not in the released cdiutils (0.2.1): check it imports first; if not, say so and stop. Code: `cdiutils.facetanalysis.FacetDensityAnalyser` (`analyse`, `from_reference`, `statistics`, `scan_peaks`, `summarise`, `persistent_new_facets`, plots); the notebook only calls these. Reference scan = `facet_reference` in `particles.json`.
 
 1. **Facets = peaks of the normal density** (Grothausmann et al., Ultramicroscopy 122, 65 (2012), pp. 4-5): normals from the support smoothed 1.5 voxels, outer layer; von Mises-Fisher kernel 3°, Fibonacci grid; peaks with >= 60 voxels within 5°, 8° apart. Spectral clustering into a fixed number gave indices 10-19° off: don't.
    - Small particles (~2000 surface voxels): assign normals to the nearest low-index direction (tolerances of 3) and compare each family's surface share with chance (toolkit function `bcdi.flat_facets.index_normals`); report only families above chance in every repeat scan.

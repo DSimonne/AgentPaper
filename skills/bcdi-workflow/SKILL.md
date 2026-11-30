@@ -50,6 +50,7 @@ When the crystal is larger than the beam along one direction (wire, film, beam s
 Where new code goes is set by the experiment's CLAUDE.md. Existing methods (several only on cdiutils development branches, expert route; on the user route check they import, else say so and stop): `cdiutils.analysis` (`get_depth_map`, `get_depth_profile`, `normalise_domains`, `dislocation.find_phase_vortices`, `pole_figure`), `cdiutils.facetanalysis.FacetDensityAnalyser`, `cdiutils.process.phaser.PyNXPhaser` (`coarse_to_fine_phasing`, `genetic_phasing`, `obj_noise`, `support_ceiling`, `homogenise`, PSF / `bandwidth_psf`). Keep methods that failed once; record per particle what helped. Large strained particles: a fixed model (SEM) hull and homogenisation helped; RL deconvolution, ceiling shrink-wrap, coarse-to-fine, genetic and ConvexAD starts (old TF package, unmasked, alpha not scanned) did not.
 
 ## Strain quantities
+- Each scan has two postprocessings (`surface_post.py`): main `S<scan>_*` for bulk strain (`postprocessing.apodize_strain`), `surface_<window>/` for surfaces and facets (`postprocessing.apodize_surface`); judge both summary plots.
 - `dspacing`, `lattice_parameter`: absolute (peak position x (1 + local strain)); depend on the detector calibration.
 - `het_strain_from_dspacing`: relative to the scan mean.
 - `het_strain`: phase-ramp-removed gradient; a planar gap biases the ramp and the mean, so compare means with d-spacing quantities.
