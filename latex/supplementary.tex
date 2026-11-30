@@ -39,7 +39,7 @@
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/figS1_strain_slices.pdf}
-\caption{\textbf{Central strain slices, expert (top) and agent (bottom).} Heterogeneous strain in a slice through the centre of mass perpendicular to the CXI $z$ axis, for one scan of each particle: moderately strained, strongly strained (in its most asymmetric state, $A=0.59$) and twinned. Each reconstruction is shown on its own voxel grid (expert 10--18~nm voxels, agent 10~nm). The low-amplitude gap between the two domains of the twinned particle is physical and was kept open in both analyses. The mean heterogeneous strain of the twinned particle is affected by the removal of a single phase ramp across the twin gap, which the agent has flagged as open in its recipe; the two analyses differ most there.}
+\caption{\textbf{Central strain slices, expert (top) and agent (bottom).} Heterogeneous strain in a slice through the centre of mass perpendicular to the CXI $z$ axis, for one scan of each particle: moderately strained, strongly strained (in its most asymmetric state, $A=0.59$) and twinned. The agent's slices are its current final versions, those of the strained particles reconstructed from their own ConvexAD outlines. Each reconstruction is shown on its own voxel grid (expert 10--18~nm voxels, agent 10~nm). The low-amplitude gap between the two domains of the twinned particle is physical and was kept open in both analyses. The mean heterogeneous strain of the twinned particle is affected by the removal of a single phase ramp across the twin gap, which the agent has flagged as open in its recipe; the two analyses differ most there.}
 \end{figure}
 
 \section*{Supplementary Figure 2}
@@ -65,6 +65,7 @@ bcdi~\cite{bcdi}, Gwaihir~\cite{gwaihir} & Earlier BCDI pipeline and its interfa
 alienclustering~\cite{alienclustering}, ConvexAD~\cite{masto2026convexad} & Removal of parasitic Bragg peaks; convex polyhedral support & bcdi-alien-clustering, bcdi-convexad & Clustering moved into cdiutils; for ConvexAD, a masked loss, a per-particle size weight and a reproduction of its simulations \\
 In-house code (not yet published) & Three-dimensional Bragg ptychography on GPUs & bp-workflow, bp-acquisition, bp-reconstruction & Per-angle refinement, release of inactive GPU engines, a transform fix \\
 sxdm, XSOCS~\cite{chahine2014} & SXDM file access, maps, reciprocal space & six sxdm-* skills & Five-dimensional and three-reflection scripts written at the beamline, as package modules, campaign steps, notebook templates \\
+dfxm (in-house), darfix~\cite{garriga2023darfix} & DFXM data reduction and per-pixel moments & four dfxm-* skills & Streamed moments without darfix, noise and relative thresholds, geometric strain gradient, layer stacks \\
 Beamline control & Instrument control (run by the scientist) & pilot-id01 & User script for visiting, aligning and measuring particles, tested on a mock session \\
 \bottomrule
 \end{tabularx}

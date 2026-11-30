@@ -82,19 +82,33 @@ def save(fig, name):
         fig.savefig(os.path.join(OUT, f"{name}.{ext}"), bbox_inches="tight")
 
 
-def load_comparison():
+def load_comparison(version="current"):
     """Read the agent-versus-expert lab-frame comparison of every scan.
+
+    Parameters
+    ----------
+    version : str
+        ``"current"``: the agent's final versions as they stand now
+        (``<particle>_vs_david_lab_current.csv``; the campaign table is used
+        for a particle without one, whose finals did not change).
+        ``"campaign"``: the final versions at the end of the BCDI campaign
+        (``<particle>_vs_david_lab.csv``).
 
     Returns
     -------
     pandas.DataFrame
-        One row per scan with columns particle, folder, scan, dice,
+        One row per scan with columns particle, folder, scan, tag, dice,
         strain_corr, rms_me, rms_david and flagged.
     """
     frames = []
     for particle in PARTICLES:
         name = CONFIG["tables"][particle]
-        path = os.path.join(SUMMARY, f"{name}_vs_david_lab.csv")
+        campaign_path = os.path.join(SUMMARY, f"{name}_vs_david_lab.csv")
+        current_path = os.path.join(
+            SUMMARY, f"{name}_vs_david_lab_current.csv"
+        )
+        use_current = version == "current" and os.path.exists(current_path)
+        path = current_path if use_current else campaign_path
         table = pd.read_csv(path)
         table["particle"] = particle
         frames.append(table)
@@ -106,16 +120,45 @@ def load_comparison():
     return table
 
 
+def replaced_versions():
+    """Campaign and current comparison of the scans whose final changed.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per scan whose final version was replaced after the
+        campaign, with the columns of :func:`load_comparison` suffixed
+        ``_campaign`` and ``_current``.
+    """
+    keys = ["particle", "folder", "scan"]
+    merged = load_comparison("campaign").merge(
+        load_comparison("current"),
+        on=keys,
+        suffixes=("_campaign", "_current"),
+    )
+    changed = merged["tag_campaign"] != merged["tag_current"]
+    return merged[changed & ~merged["flagged_campaign"]]
+
+
 def figure_comparison():
     """Agent versus expert: overlap, strain correlation and rms strain.
+
+    The agent's current final versions are plotted in colour; for the scans
+    whose final was replaced after the campaign, the campaign version is
+    shown in grey.
 
     Returns
     -------
     tuple
         (matplotlib.figure.Figure, pandas.DataFrame): the figure and the
-        comparison table, for the numbers quoted in the text.
+        comparison table of the current versions, for the numbers quoted in
+        the text.
     """
-    table = load_comparison()
+    table = load_comparison("current")
+    campaign = load_comparison("campaign").set_index(["folder", "scan"])
+    replaced = replaced_versions()
+    replaced_keys = set(zip(replaced["folder"], replaced["scan"]))
+    grey = "0.65"
     fig, axes = plt.subplots(
         1, 3, figsize=(7.2, 2.3), gridspec_kw={"width_ratios": [2.2, 1, 1]}
     )
@@ -130,6 +173,19 @@ def figure_comparison():
         sub = sub.sort_values("dice")
         for _, row in sub.iterrows():
             colour = PARTICLE_COLOURS[particle]
+            key = (row["folder"], row["scan"])
+            if key in replaced_keys:
+                # campaign version of a replaced scan, small and grey
+                old = campaign.loc[key]
+                ax.plot(position, old["dice"], "o", color=grey, ms=2)
+                ax.plot(
+                    position,
+                    old["strain_corr"],
+                    "o",
+                    color=grey,
+                    ms=2,
+                    mfc="none",
+                )
             ax.plot(position, row["dice"], "o", color=colour, ms=3.5)
             ax.plot(
                 position,
@@ -149,16 +205,24 @@ def figure_comparison():
         position += 1.5
     ax.set_xticks([t[0] for t in ticks])
     ax.set_xticklabels([t[1] for t in ticks])
-    ax.set_ylim(0.7, 1.005)
+    ax.set_ylim(0.6, 1.005)
     ax.axhline(0.85, color="0.6", lw=0.5, ls="--")
     ax.set_ylabel("agreement with expert")
     ax.plot([], [], "ko", ms=3.5, label="support overlap (Dice)")
     ax.plot([], [], "ko", ms=3.5, mfc="none", label="strain correlation")
+    ax.plot([], [], "o", color=grey, ms=2, label="campaign version")
     ax.legend(frameon=False, loc="lower right", fontsize=6)
     ax.set_title("a", loc="left", fontweight="bold")
 
     # (b) rms heterogeneous strain, agent against expert (both in %).
     ax = axes[1]
+    ax.plot(
+        replaced["rms_david_campaign"],
+        replaced["rms_me_campaign"],
+        "o",
+        ms=2,
+        color=grey,
+    )
     for particle, sub in table.groupby("particle"):
         good = sub[~sub["flagged"]]
         ax.plot(
@@ -178,15 +242,24 @@ def figure_comparison():
     ax.legend(frameon=False, fontsize=6)
     ax.set_title("b", loc="left", fontweight="bold")
 
-    # (c) distribution of the strain correlation, comparable scans only.
+    # (c) distribution of the strain correlation, comparable scans only;
+    # outline: all campaign versions.
     ax = axes[2]
     good = table[~table["flagged"]]
-    bins = np.linspace(0.75, 1.0, 11)
+    bins = np.linspace(0.6, 1.0, 17)
     ax.hist(
         [good[good["particle"] == p]["strain_corr"] for p in PARTICLES],
         bins=bins,
         stacked=True,
         color=[PARTICLE_COLOURS[p] for p in PARTICLES],
+    )
+    old_good = campaign[~campaign["flagged"]]
+    ax.hist(
+        old_good["strain_corr"],
+        bins=bins,
+        histtype="step",
+        color=grey,
+        lw=0.8,
     )
     ax.set_xlabel("strain correlation")
     ax.set_ylabel("scans")
@@ -881,8 +954,8 @@ def arrow(ax, start, end, text="", curved=0.0):
 def draw_schematic(ax):
     """Draw the packages, skills and supervised-loop schematic.
 
-    Community code of the four kinds of analysis, the skills that wrap it
-    (16, grouped by technique), the agent's loop on the cluster and the
+    Community code of the five kinds of analysis, the skills that wrap it
+    (20, grouped by technique), the agent's loop on the cluster and the
     expert's review, whose rules are condensed into skills.
 
     Parameters
@@ -915,10 +988,12 @@ def draw_schematic(ax):
         "PyNX, cdiutils,\nalienclustering, ConvexAD",
         "PyNX (probe),\nin-house code",
         "sxdm, XSOCS,\nid01-core",
+        "dfxm, darfix",
         "beamline control\n(run by the scientist)",
     ]
+    # rows 7.9 units apart, 6 high, so that five fit above the logbook box
     for index, name in enumerate(packages):
-        box(ax, 1, 42 - 10 * index, 18, 7, name, package_colour, size=5.4)
+        box(ax, 1, 43.5 - 7.9 * index, 18, 6, name, package_colour, size=5.2)
 
     ax.text(
         37,
@@ -933,12 +1008,15 @@ def draw_schematic(ax):
         "BCDI: 5 skills",
         "Bragg ptychography: 4",
         "SXDM: 6",
+        "DFXM: 4",
         "beamtime pilot: 1",
     ]
     for index, name in enumerate(skills):
-        box(ax, 28, 42 - 10 * index, 18, 7, name, skill_colour)
-        arrow(ax, (19.6, 45.5 - 10 * index), (27.4, 45.5 - 10 * index), "")
-    ax.text(23.5, 50, "wrapped\nas", ha="center", fontsize=5.2, style="italic")
+        box(ax, 28, 43.5 - 7.9 * index, 18, 6, name, skill_colour)
+        arrow(ax, (19.6, 46.5 - 7.9 * index), (27.4, 46.5 - 7.9 * index), "")
+    ax.text(
+        23.5, 50.5, "wrapped\nas", ha="center", fontsize=5.2, style="italic"
+    )
 
     ax.text(
         70,
@@ -1702,7 +1780,7 @@ def figure_deployment():
         45,
         24,
         7,
-        "master skills\n(BCDI, ptychography, SXDM, pilot)",
+        "master skills\n(BCDI, ptychography, SXDM,\nDFXM, pilot)",
         skill_colour,
         size=5.6,
     )

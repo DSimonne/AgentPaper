@@ -1,6 +1,6 @@
 # Skills for X-ray nanodiffraction analysis
 
-The sixteen skills that the agent wrote from the rules it had logged under
+The twenty skills that the agent wrote from the rules it had logged under
 the expert's corrections. Each skill is a folder with a `SKILL.md` file in
 the open Agent Skills format (<https://agentskills.io>): a short header
 saying when the skill applies, followed by the procedure and the checks to
@@ -13,7 +13,9 @@ analysis described in the paper and have been invoked on further
 experiments, but not evaluated on new data. The others were written later,
 the same way, from the logbooks of a Bragg ptychography commissioning
 experiment, an SXDM beamtime and two piloted BCDI beamtimes; they are
-reported in the paper without a comparison with the expert.
+reported in the paper without a comparison with the expert. The four
+dark-field X-ray microscopy (DFXM) skills write down the beamline's DFXM
+know-how so that the agent can take on such analyses as well.
 
 | skill | what it covers |
 |---|---|
@@ -32,6 +34,10 @@ reported in the paper without a comparison with the expert.
 | `sxdm-detector-rois` | detector-region maps, dominant-region map, NMF components, and how not to over-read them |
 | `sxdm-5d-reflection` | one reflection of a 5D series: inventory, drift, bad pixels, the Bragg peak in 3D, q map, strain and tilt |
 | `sxdm-strain-tensor` | strain tensor and lattice rotation from three or more reflections of the same area |
+| `dfxm-workflow` | DFXM: how the data are organised (mosaicity, strain and layer series), which process skill to use, darfix pitfalls, review points |
+| `dfxm-moments` | per-pixel moments of DFXM rocking series with background, noise and relative thresholds; grain masks; local width against tilt spread |
+| `dfxm-strain` | axial strain from 2theta scans and the geometric 2theta gradient across the field |
+| `dfxm-layers` | line-beam layer stacks: checking what the macro stepped, stacked moments, sections |
 | `pilot-id01` | piloting a BCDI beamtime at ID01 (ESRF): particles in diffraction maps, alignment, detector placement, with the BLISS commands left for the scientist to run |
 
 ## Using them

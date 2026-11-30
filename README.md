@@ -8,7 +8,7 @@ expert-corrected rules into skills over existing analysis packages.
 
 | path | content |
 |---|---|
-| `skills/` | the sixteen skills the agent wrote from its supervised analyses (BCDI, Bragg ptychography, SXDM, beamtime piloting), in the Agent Skills format, ready to copy into `~/.claude/skills/` (see `skills/README.md`; they may be updated) |
+| `skills/` | the twenty skills the agent wrote from its supervised analyses (BCDI, Bragg ptychography, SXDM, DFXM, beamtime piloting), in the Agent Skills format, ready to copy into `~/.claude/skills/` (see `skills/README.md`; they may be updated) |
 | `latex/` | LaTeX manuscript, supplementary information, bibliography, figures notebook (see `latex/README.md`) |
 
 The repository is released under the MIT licence (`LICENSE`).
