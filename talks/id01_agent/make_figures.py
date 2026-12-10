@@ -197,7 +197,7 @@ def borrowed():
     paper = os.path.join(HERE, "..", "..", "latex", "figures")
     bp = PATHS["bp_figures"]
     sxdm = PATHS["sxdm_figures"]
-    print(crop(f"{paper}/figS1_strain_slices.png", "bcdi_strain_slices.png"))
+    print(crop(f"{paper}/figS2_strain_slices.png", "bcdi_strain_slices.png"))
     print(crop(f"{paper}/fig1_schematic.png", "bcdi_loop.png", (0.03, 0.40, 1, 1)))
     print(crop(f"{paper}/fig1_schematic.png", "bcdi_peak.png", (0, 0, 1, 0.385)))
     print(crop(f"{paper}/figS2_hierarchy.png", "record_hierarchy.png"))

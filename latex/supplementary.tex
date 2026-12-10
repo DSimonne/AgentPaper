@@ -15,6 +15,8 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{float}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,columns=fullflexible}
 \captionsetup{font=small,labelfont=bf,labelsep=space,justification=raggedright,singlelinecheck=false}
 % Let large figures sit near their first citation instead of at the end.
 \renewcommand{\topfraction}{0.9}
@@ -27,7 +29,7 @@
 \renewcommand{\thetable}{S\arabic{table}}
 \newcommand{\todo}[1]{\textcolor{red!70!black}{[#1]}}
 
-\title{Supplementary Information for\\ ``From packages to skills: a supervised language-model agent learns X-ray nanodiffraction analyses at a synchrotron beamline''}
+\title{Supplementary Information for\\ ``A language-model agent for X-ray nanodiffraction analysis at the ESRF beamline ID01''}
 \author{David Simonne, Ewen Bellec and Steven J. Leake}
 \date{}
 
@@ -38,61 +40,83 @@
 \section*{Supplementary Figure 1}
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/figS1_strain_slices.pdf}
-\caption{\textbf{Central strain slices, expert (top) and agent (bottom).} Heterogeneous strain in a slice through the centre of mass perpendicular to the CXI $z$ axis, for one scan of each particle: moderately strained, strongly strained (in its most asymmetric state, $A=0.59$) and twinned. The agent's slices are its current final versions, those of the strained particles reconstructed from their own ConvexAD outlines. Each reconstruction is shown on its own voxel grid (expert 10--18~nm voxels, agent 10~nm). The low-amplitude gap between the two domains of the twinned particle is physical and was kept open in both analyses. The mean heterogeneous strain of the twinned particle is affected by the removal of a single phase ramp across the twin gap, which the agent has flagged as open in its recipe; the two analyses differ most there.}
+\includegraphics[width=\textwidth]{figures/figS1_learning_curve.pdf}
+\caption{\textbf{How the BCDI skills were learnt.} Time is the agent's working time, with pauses longer than 10~min removed. \textbf{a}, Cluster jobs submitted by the agent (an array counted once). Ticks at the top, the expert's messages; shaded, stretches of at least 1.5~h of work without a message. Numbered markers: steps the agent took on its own (circles), such as a new operator, a calibration error found or a new figure of merit, and steps set by the expert (triangles), such as a physical prior or a rule of conduct. \textbf{b}, Number of scans validated by the agent, at the milestones recorded in its logbook, for the strained particles (25 scans) and the twinned particle (18 scans); the diamond is the number of scans on which one fixed recipe matched the expert (6 of 32). Activity after the last milestone concerns particles not discussed in the paper.}
 \end{figure}
 
 \section*{Supplementary Figure 2}
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.84\textwidth]{figures/figS2_figures_of_merit.pdf}
-\caption{\textbf{A strained case the agent struggled with, and the figures of merit it led to.} \textbf{a},\textbf{b}, Log intensity of the Bragg peak of the strongly strained particle in the plane of the rocking angle, in its least ($A=0.25$) and most ($A=0.59$) asymmetric states. \textbf{c}, Peak asymmetry index $A$ of every final scan, with the strategy that solved it: the scan's own free support (filled) or a support taken from another scan of the same particle (open). \textbf{d}--\textbf{g}, Normalised amplitude and \textbf{h}--\textbf{k}, heterogeneous strain, in a slice through the centre of mass with the same field of view: the least asymmetric state with a free support (d,h); the most asymmetric state with a free support, which collapsed (e,i); the same state with the convex hull of the first object kept fixed as support and 200 starts (f,j); and the expert's reconstruction of that state (g,k). The agent's objects are cut at 0.20 of their maximum amplitude, the level at which the correct one has the volume of the expert's; the automatic level, 0.45, cut its weak, strained edge. \textbf{l}, Free log-likelihood, normalised by its median for each scan, against the distance $R$ between each phasing run and the expert's object, for runs on the least asymmetric state and on the two most asymmetric states ($A=0.55$ and 0.59); $R\approx1$ is an unrelated object. \textbf{m}, Same runs against the size of their support; the grey band is the size of the expert's object.}
+\includegraphics[width=\textwidth]{figures/figS2_strain_slices.pdf}
+\caption{\textbf{Central strain slices, expert (top) and agent (bottom).} Heterogeneous strain in a slice through the centre of mass, for one scan of each particle: moderately strained, strongly strained (in its most asymmetric state) and twinned. Each reconstruction is shown on its own voxel grid (expert 10--18~nm voxels, agent 10~nm). The low-amplitude gap between the two domains of the twinned particle is physical and was kept open in both analyses; the two analyses differ most in the mean strain of the twinned particle, which depends on how the phase ramp is removed on either side of the gap.}
+\end{figure}
+
+\section*{Supplementary Figure 3}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/figS3_figures_of_merit.pdf}
+\caption{\textbf{Why the likelihood does not identify the correct object of a strongly strained crystal.} \textbf{a},\textbf{b}, Intensity of the Bragg peak of the strongly strained particle in the plane of the rocking angle (log colour scale in photons, each panel up to its own maximum), in its least ($A=0.25$) and most ($A=0.59$) asymmetric states ($A$, Supplementary Note~3). \textbf{c}, Peak asymmetry of every final scan, with the support that solved it: the scan's own free support (filled) or a support from another scan of the same particle (open). \textbf{d}--\textbf{g}, Normalised amplitude and \textbf{h}--\textbf{k}, heterogeneous strain, in a slice through the centre of mass: the least asymmetric state with a free support (d,h); the most asymmetric state with a free support, which collapsed (e,i); the same state with the convex hull of the least asymmetric object kept fixed as support, the earlier reconstruction later replaced by one from the scan's own outline (f,j); and the expert's reconstruction of that state (g,k). \textbf{l}, Free log-likelihood, normalised by its median for each scan, against the distance $R$ between each phasing run and the expert's object, for the least and the two most asymmetric states; $R\approx1$ is an unrelated object. \textbf{m}, Same runs against the size of their support; grey band, the size of the expert's object.}
 \label{fig:fom}
 \end{figure}
 
 \section*{Supplementary Table 1}
 \begin{table}[H]
 \centering\small
-\caption{\textbf{From packages to skills.} The packages the agent used for each kind of analysis, the skills that now carry the judgement around them, and the code the agent added. Additions were committed to branches of the authors' forks for review (Methods).}
+\caption{\textbf{From packages to skills.} The packages the agent uses for each technique, what the skills add around them, and the code the agent contributed, committed to branches of the developers' forks for review.}
 \label{tab:skills}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
 \toprule
-Package & What it provides & Skills & What the agent added \\
+Package & What it provides & What the skills add & What the agent contributed \\
 \midrule
-PyNX~\cite{pynx} & GPU phase retrieval, mode decomposition; probe reconstruction & bcdi-workflow, bp-probe & Two operators, a phase-preserving modulus smoothing and a support floor; a fix of the likelihood computed with a point-spread function; step-by-step phasing sessions \\
-cdiutils~\cite{cdiutils} & BCDI pipeline from frames to strain, facet analysis & bcdi-workflow, bcdi-surface, bcdi-facet-analysis & Coarse-to-fine and genetic phasing, bounded supports, transfer function, depth profiles, facet density, phase-vortex detection \\
-bcdi~\cite{bcdi}, Gwaihir~\cite{gwaihir} & Earlier BCDI pipeline and its interface & none (read for conventions) & None \\
-alienclustering~\cite{alienclustering}, ConvexAD~\cite{masto2026convexad} & Removal of parasitic Bragg peaks; convex polyhedral support & bcdi-alien-clustering, bcdi-convexad & Clustering moved into cdiutils; for ConvexAD, a masked loss, a per-particle size weight and a reproduction of its simulations \\
-In-house code (not yet published) & Three-dimensional Bragg ptychography on GPUs & bp-workflow, bp-acquisition, bp-reconstruction & Per-angle refinement, release of inactive GPU engines, a transform fix \\
-sxdm, XSOCS~\cite{chahine2014} & SXDM file access, maps, reciprocal space & six sxdm-* skills & Five-dimensional and three-reflection scripts written at the beamline, as package modules, campaign steps, notebook templates \\
-dfxm (in-house), darfix~\cite{garriga2023darfix} & DFXM data reduction and per-pixel moments & four dfxm-* skills & Streamed moments without darfix, noise and relative thresholds, geometric strain gradient, layer stacks \\
-Beamline control & Instrument control (run by the scientist) & pilot-id01 & User script for visiting, aligning and measuring particles, tested on a mock session \\
+PyNX~\cite{pynx}, cdiutils~\cite{cdiutils} & GPU phase retrieval, mode decomposition; BCDI pipeline from frames to strain & Diagnosis of the peak, choice of support and strategy, physical figures of merit, surface per particle, facets & Modulus smoothing and support-floor operators; a fix of the likelihood with a point-spread function; interactive phasing; coarse-to-fine phasing, depth profiles, facet density \\
+alienclustering~\cite{alienclustering}, ConvexAD~\cite{masto2026convexad} & Removal of parasitic peaks; convex polyhedral support & When to use them and how to check them & Clustering moved into cdiutils; masked loss and per-particle support weight for ConvexAD \\
+PyNX (probe), Bragg ptychography code & Probe and three-dimensional Bragg ptychography reconstruction & Acquisition planning, probe propagation, quality metrics & Planning tool; per-angle refinement, memory use, a transform fix \\
+sxdm~\cite{sxdmutils}, XSOCS~\cite{chahine2014} & SXDM file access, maps, reciprocal space & Live inspection, drift, detector regions, strain tensor from three reflections & Five-dimensional and three-reflection analysis, moved into the package \\
+darfix~\cite{garriga2023darfix}, in-house DFXM code & DFXM reduction and per-pixel moments & Series inventory, background, geometric strain gradient & Streamed moments, thresholds, geometric correction \\
+Beamline control & Instrument control (run by the scientist) & Finding and aligning particles & Script for visiting, aligning and measuring particles, tested on a simulated session \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+\section*{Supplementary Note 1: an excerpt of a skill}
+The first lines of a skill (its \emph{description}) are read at the start of every session; the rest only when a task matches. The excerpt below is from the BCDI workflow skill, as published with this paper (Code availability), and shows the kind of judgement a skill records: how to look at phase retrieval, which numbers can be trusted, and what helped.
+
+\begin{lstlisting}
+---
+name: bcdi-workflow
+description: Standard BCDI analysis of an experiment folder, raw data to strain,
+  surface, depth, defects and facets, with fixed review points. Use to start,
+  continue or resume a BCDI analysis.
+---
+## Phasing: look, then decide
+- Prefer a per-scan recipe built from what the object does over blind batches:
+  on a few random starts, apply the operator chain in short blocks (e.g. 100
+  cycles) and look after each block at the object (amplitude and phase cuts,
+  amplitude histogram, observed vs calculated intensity) and its numbers (LLK,
+  free LLK, support size, modulus fill, CV of the amplitude inside the object).
+  Then run the recipe from many random starts, keeping only those that pass.
+- LLK and free LLK do not separate a dense core in a weak halo from the right
+  homogeneous object (close values; the lowest free LLK can be the wrong one).
+  Rank and gate with modulus metrics (fill, CV) as well as LLK.
+- The outcome is usually set after the first HIO block: gate starts on the fill
+  there, threshold from the scan's own traces, never carried to another scan.
+- Detector gaps and bad pixels: always masked, including in any method whose
+  loss has no mask.
+\end{lstlisting}
+
+\section*{Supplementary Note 2: interactive phasing and ConvexAD}
+In interactive phasing, one PyNX object is kept on a GPU and operator chains are applied in blocks of about 100 cycles; after each block the agent looks at amplitude and phase cuts, observed against calculated intensity, the likelihoods, and the fill and spread of the modulus. Because the likelihood did not separate a dense core in a weak halo from the correct object, random starts were kept only if the modulus filled the support after the first hybrid input--output block, with a threshold set per scan from its own traces. A phase-preserving smoothing of the modulus, added by the agent to a branch of PyNX, was applied in every hybrid input--output and RAAR cycle with a strength chosen per particle (0.1--0.25). On the five validated scans of that experiment, the weight of the first mode rose on four (from 0.89--0.96 to 0.96--0.98) and was unchanged on the fifth, with unchanged lattice parameters and strain. In the same work the agent found that the likelihood computed by PyNX after a point-spread function had been set omitted the scale factor of the Fourier transform, whereas the values printed during the cycles were correct.
+
+The agent learnt ConvexAD~\cite{masto2026convexad} from the authors' package: it reproduced their simulations and, on one of their published datasets, their object (agreement 97\%) when run, as they did, on unbinned data. On new data, two changes were needed and are now in the skill: the detector gaps are excluded from its loss, and the support-size weight is chosen per particle, on the plateau where the size of the outline no longer depends on it.
+
+\section*{Supplementary Note 3: peak asymmetry}
+Inhomogeneous strain breaks the centrosymmetry of a Bragg peak, except for centrosymmetric strain fields~\cite{minkevich2008}; to a good approximation the symmetric part of the intensity comes from the shape of the crystal and the antisymmetric part from the phase~\cite{huang2011}. Before phasing, the agent computes $A=\sum|I-I_\mathrm{r}|/\sum(I+I_\mathrm{r})$, where $I_\mathrm{r}$ is the intensity inverted through the centre of mass of the peak. Over the 25 strained scans, a higher $A$ goes with a higher root-mean-square heterogeneous strain in the final reconstruction (Spearman $\rho=0.53$, $p=0.006$). $A$ is blind to centrosymmetric strain and is raised by a twin domain or a neighbouring peak, so it serves only to rank the scans of a series, for instance to phase the least strained one first.
+
+\section*{Supplementary Note 4: resources of the BCDI analysis}
+All counts cover the whole BCDI analysis on which the skills were learnt, which also included two particles not discussed in the paper. The agent's cluster jobs left 3,232 log files, it examined 146 rendered images and kept a 1,032-line logbook. Its results for the three particles discussed occupy 0.39~TB after it deleted superseded variants, against 42~GB for the expert's processed data; most of the difference is phasing variants kept as evidence for the decisions in the logbook. A further 1.8~TB are support and phasing tests on one of the particles not discussed.
+
 \section*{Supplementary Discussion}
-
-\paragraph{Techniques limited by software.}
-Bragg ptychography~\cite{chamard2015} and Bragg coherent modulation imaging~\cite{bcmi} extend coherent imaging to extended and highly strained crystals. Their reach is now set less by the instruments than by the effort needed to write and maintain reconstruction code for each geometry. The campaign described here suggests that this effort can be shared with agents. A new forward model, constraint or optimiser was written, tested on simulated data and run on measured data in hours. A student would need weeks, and a beamline would need a dedicated developer.
-
-\paragraph{How much the agent produces.}
-Over the BCDI campaign the agent wrote 89 scripts, seven notebooks that are also slide decks and several dozen commits to local branches of the analysis packages. Its results folder holds 2.1~TB, of which 1.8~TB are support and phasing tests on a particle not discussed in the paper; the rest, including the three particles discussed, holds 0.39~TB, against 42~GB for the expert's processed data. Most of the agent's output was failed variants. They were kept until the logbook could point to the evidence for each decision, and were then deleted (797 to 361~GB), after their small evidence files had been archived; the tests on the fourth particle have not yet been cleaned. No person can read code at this rate. Review of agent-written code by other agents, against tests owned by people, is the only arrangement we see that scales. Whether the volume falls once the methods settle into the packages is an open question, which we will answer by repeating the measurement on the next beamtime.
-
-\paragraph{The expert as the slow component.}
-Most of the agent's working time passed without a message from the expert (main text, Fig.~2). The messages that changed the outcome were short statements of physics, each a few lines long, that had taken years of experience to acquire. This asymmetry is the strongest argument for writing such knowledge down: the agent can act on it, but other people can also read it.
-
-\paragraph{From one experiment to the next.}
-Within a month of the campaign the agent had worked on two further BCDI experiments and its records had started to drift. Each session kept its own memory files, and the analysis scripts had been copied from one experiment to the next and adapted to each: three copies of the same code had diverged, each specialised to its own detector, one had lost a correction of the point-spread function and another applied the photon conversion of a charge-integrating detector to a photon-counting one. We therefore separated what belongs to the method from what belongs to an experiment. One copy of the code is kept under version control and serves every experiment. Everything specific to an experiment (detector, photon units, calibration, samples and reflections, tolerances, compute settings) is written in a single file in the experiment folder, which is read by the people working on it, by the agent and by the code. Before a change of the shared code is accepted, one stored scan per detector type is analysed again and compared with its stored result; the preprocessed data were identical bit for bit on three experiments, and the reconstructions agreed within the spread between repeated runs. Every result records the version of the code that produced it. Each user of an experiment now receives a copy of the skills in their own folder, and what they or their sessions correct is compared with the master copy at the end of the experiment and folded back when it generalises. Main-text Fig.~5 and Supplementary Note~2 describe the arrangement, which covers BCDI, Bragg ptychography, scanning X-ray diffraction microscopy and the piloting of beamtimes.
-
-\paragraph{Open questions for the community.}
-Several questions are not settled by this work. Who reviews and versions shared skills, and how are they cited? How are the transcripts of expert supervision, which are valuable for training future models, kept in the public domain? How should a doctoral programme combine the speed that agents offer with the slow, hands-on learning that lets a student recognise when an agent is wrong? We would welcome a community discussion, for instance through a shared skill repository with a test set of known ground truth, on which any model, commercial, European or open-weight, can be scored.
-
-\section*{Supplementary Note 1: where the record is kept}
-The experiment folder holds the complete record of the analysis. \texttt{SCRIPTS/Claude/README.md} indexes the scripts, notebooks and literature notes. \texttt{SCRIPTS/Claude/RECIPE.md} holds the state, the lessons behind each step, the phasing strategies, the validation table and the decision tree. \texttt{SCRIPTS/Claude/particles.json} holds the per-particle decisions. \texttt{PROCESSED\_DATA/Claude/LOG.md} is the dated logbook. The sixteen skills (five written at the end of the BCDI campaign, the others later from the logbooks of the other analyses) are published in the paper's repository, \url{https://github.com/DSimonne/AgentPaper} (folder \texttt{skills}); they may be updated, and the repository history records every change. The memory files and the other records will be deposited with the data \todo{repository}.
-
-\section*{Supplementary Note 2: sharing the record across experiments and users}
-The arrangement adopted after the BCDI campaign has five parts. (i) The rules of conduct are kept in one instruction file for the scientist's sessions, and facts about each project in memory files filed under one folder, so that a new session starts from the same record whatever experiment it works on. (ii) The code not yet part of a package is kept in one repository, organised by technique; it reads the experiment folder from an environment variable or from the folder it is run in, and every experiment-specific parameter from the experiment's notebook (older experiments: a block of their instruction file). Code that matures moves into the community packages as methods of their existing classes and is deleted from this repository; the SXDM campaign code moved this way into the beamline's SXDM package. (iii) A regression test re-runs a stored BCDI scan with the current code and compares the deterministic preprocessing exactly and the reconstruction within the run-to-run spread; it is run for one experiment per detector type before any change to the BCDI code is accepted. (iv) Users run read-only releases of the repository, loaded as an environment module. With their own account, each user runs one command that creates their own folders in the experiment (one for notebooks, the instruction file, the parameter notebook, a feedback file and their copy of the skills of the chosen techniques; one for the logbook and results), registers the notebook kernels for their account, and starts the agent in the facility's sandbox with write access to these two folders only. Users never write in each other's folders, and each runs their own agent with their own memory. (v) After the beamtime the scientist collects, for every user, the feedback file and the changes of their skills and instruction file against the release they came from; lessons that generalise are written into the master skills as generic rules, and anything specific to a sample or to the experiment (values, thresholds, what worked or failed on it) stays in the experiment. At the time of writing, (i)--(iii) are in use on the scientist's experiments, (iv) has been set up and tested on the facility's cluster, and (v) has been run after a first beamtime. The procedures for Bragg ptychography, SXDM and piloting a beamtime were written the same way, as skills; the commands that the pilot prepares for the beamline control system are run by the scientist, never by the agent. The toolkit and its documentation are described in Code availability.
+Several questions are not settled by this work. Who reviews and versions skills that are shared between facilities, and how are they cited? How are the records of expert supervision, valuable for training future models, kept in the public domain? How should students combine the speed that agents offer with the hands-on learning that lets them recognise when a result is wrong? A shared skill repository with a test set of known ground truth, on which any model, commercial or open-weight, can be scored, would allow the community to address them.
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}
