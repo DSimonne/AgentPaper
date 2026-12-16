@@ -143,9 +143,8 @@ def replaced_versions():
 def figure_comparison():
     """Agent versus expert: overlap, strain correlation and rms strain.
 
-    The agent's current final versions are plotted in colour; for the scans
-    whose final was replaced after the campaign, the campaign version is
-    shown in grey.
+    The final versions of the training campaign are plotted against the
+    expert's, one colour per particle.
 
     Returns
     -------
@@ -155,10 +154,6 @@ def figure_comparison():
         the text.
     """
     table = load_comparison("current")
-    campaign = load_comparison("campaign").set_index(["folder", "scan"])
-    replaced = replaced_versions()
-    replaced_keys = set(zip(replaced["folder"], replaced["scan"]))
-    grey = "0.65"
     fig, axes = plt.subplots(
         1, 3, figsize=(7.2, 2.3), gridspec_kw={"width_ratios": [2.2, 1, 1]}
     )
@@ -173,19 +168,6 @@ def figure_comparison():
         sub = sub.sort_values("dice")
         for _, row in sub.iterrows():
             colour = PARTICLE_COLOURS[particle]
-            key = (row["folder"], row["scan"])
-            if key in replaced_keys:
-                # campaign version of a replaced scan, small and grey
-                old = campaign.loc[key]
-                ax.plot(position, old["dice"], "o", color=grey, ms=2)
-                ax.plot(
-                    position,
-                    old["strain_corr"],
-                    "o",
-                    color=grey,
-                    ms=2,
-                    mfc="none",
-                )
             ax.plot(position, row["dice"], "o", color=colour, ms=3.5)
             ax.plot(
                 position,
@@ -209,19 +191,11 @@ def figure_comparison():
     ax.set_ylabel("agreement with expert")
     ax.plot([], [], "ko", ms=3.5, label="support overlap (Dice)")
     ax.plot([], [], "ko", ms=3.5, mfc="none", label="strain correlation")
-    ax.plot([], [], "o", color=grey, ms=2, label="earlier version")
     ax.legend(frameon=False, loc="lower right", fontsize=6)
     ax.set_title("a", loc="left", fontweight="bold")
 
     # (b) rms heterogeneous strain, agent against expert (both in %).
     ax = axes[1]
-    ax.plot(
-        replaced["rms_david_campaign"],
-        replaced["rms_me_campaign"],
-        "o",
-        ms=2,
-        color=grey,
-    )
     for particle, sub in table.groupby("particle"):
         good = sub[~sub["flagged"]]
         ax.plot(
@@ -241,8 +215,7 @@ def figure_comparison():
     ax.legend(frameon=False, fontsize=6)
     ax.set_title("b", loc="left", fontweight="bold")
 
-    # (c) distribution of the strain correlation, comparable scans only;
-    # outline: all campaign versions.
+    # (c) distribution of the strain correlation, comparable scans only.
     ax = axes[2]
     good = table[~table["flagged"]]
     bins = np.linspace(0.6, 1.0, 17)
@@ -251,14 +224,6 @@ def figure_comparison():
         bins=bins,
         stacked=True,
         color=[PARTICLE_COLOURS[p] for p in PARTICLES],
-    )
-    old_good = campaign[~campaign["flagged"]]
-    ax.hist(
-        old_good["strain_corr"],
-        bins=bins,
-        histtype="step",
-        color=grey,
-        lw=0.8,
     )
     ax.set_xlabel("strain correlation")
     ax.set_ylabel("scans")
