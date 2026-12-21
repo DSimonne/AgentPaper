@@ -101,7 +101,7 @@ The agent also tests what it changes, new code passes unit and regression tests 
 \end{figure}
 
 \subsection*{The trained agent reconstructs a whole BCDI experiment in agreement with an expert}
-The training session is based on scans of three dewetted nanocrystals, named by what matters for phase retrieval: twinned, moderately strained and strongly strained.
+The training session is based on scans of three dewetted nanocrystals, named by what matters for phase retrieval: twinned, moderately strained and strongly strained (phase range of the expert's reconstructions up to $2.5\pi$, $2.8\pi$ and $4.3\pi$; Methods).
 From raw detector frames, the agent calibrated the geometry, removed detector gaps and parasitic peaks, phased every scan, selected and combined runs, and computed displacement and strain with the same packages as the expert\cite{pynx,cdiutils}.
 The expert's results evaluated the agent's and never entered its reconstructions (Methods).
 
@@ -116,7 +116,7 @@ Treating every file alike also exposed errors that are easily missed by hand, su
 \end{figure}
 
 \subsection*{Physical criteria and expert priors solve the strongly strained states}
-Strongly strained crystals are most challenging as their Bragg peaks lose centro-symmetry\cite{minkevich2008}, and iterative phase retrieval stagnates when the phase spans more than about $\pm\pi/2$\cite{newton2010}.
+Strongly strained crystals are most challenging as their Bragg peaks lose centro-symmetry\cite{minkevich2008}, and support-based phase retrieval is less successful when the phase extends beyond $\pm\pi/2$\cite{newton2010}, as it does in most of our scans.
 Moreover, as algorithm chains rely on updating the support by thresholding the amplitude of the current estimate (shrink-wrap \cite{marchesini2003}), strong phase gradients make this worse, the amplitude there is low, so the threshold cuts those regions out of the support and the object shrinks to a smaller or sheet-like shape that still fits the measured intensities.
 The expert's own sequence of algorithms, applied to every scan without his per-scan supports and thresholds, matched his reconstructions on only 20\% of the scans.
 On the most strained states, the agent's first recipe converged to compact objects four times too small that fitted the data as well as the correct ones, a typical error of phase retrieval pipelines, that while correct numerically are nonsensical physically, and only caught by experts in the most intricate cases (e.g. by prior knowledge based upon sample preparation).
@@ -272,6 +272,7 @@ Commands for the instrument are written as scripts by code tested against a mock
 
 \subsection*{BCDI data, phasing and validation}
 The 43 rocking scans comprise 18 of the twinned crystal, 11 of the moderately strained crystal and 14 of the strongly strained crystal.
+The phase range of the expert's final reconstructions (1st to 99th percentile of the phase inside the support) has a median of $1.2\pi$, $1.8\pi$ and $2.0\pi$ for the twinned, moderately and strongly strained crystals; only the strongly strained crystal exceeds $3\pi$ (three scans, up to $4.3\pi$), while the root-mean-square heterogeneous strain of the two strained crystals is the same (median 0.016\%).
 Detector gaps were masked in every method, and neighbouring peaks were removed by clustering\cite{alienclustering}.
 The default recipe used about 30 runs of hybrid input--output (HIO), relaxed averaged alternating reflections (RAAR) and error reduction (ER) with shrink-wrap and a refined point-spread function; the best runs by amplitude homogeneity were combined by mode decomposition.
 A result was accepted if the first mode weight exceeded 0.95, the retained runs agreed, the solidity of the support was at least 0.85 (0.80 for the twinned crystal) and its shape agreed with the crystal's other scans.

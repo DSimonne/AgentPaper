@@ -80,5 +80,10 @@
   ],
   "_unvalidated_comment": "Scans that the agent's final tables flag as smaller than the rest of their series (not validated).",
   "toolkit": "/path/to/the/toolkit (folder holding the ptycho module)",
-  "blind_rerun": "<...>"
+  "blind_rerun": "<...>",
+  "expert_dirs": {
+    "strong": "<...>",
+    "moderate": "<...>",
+    "twinned": "<...>"
+  }
 }

@@ -1599,6 +1599,32 @@ def figure_blind():
     return fig
 
 
+def phase_range_numbers():
+    """Phase range of the expert's reconstructions, per crystal (Methods).
+
+    Returns
+    -------
+    pandas.DataFrame
+        Per crystal: number of scans, median, minimum and maximum of the
+        phase range (units of pi), scans above 3 pi, and median rms
+        heterogeneous strain (%).
+    """
+    table = pd.read_csv(os.path.join(BCDI_DATA, "phase_range.csv"))
+    grouped = table.groupby("particle")
+    return pd.DataFrame(
+        {
+            "scans": grouped.size(),
+            "range median (pi)": grouped["phase_range_pi"].median(),
+            "range min (pi)": grouped["phase_range_pi"].min(),
+            "range max (pi)": grouped["phase_range_pi"].max(),
+            "scans above 3 pi": grouped["phase_range_pi"].apply(
+                lambda x: int((x > 3).sum())
+            ),
+            "rms strain median (%)": grouped["rms_strain_expert"].median(),
+        }
+    ).loc[list(PARTICLES)]
+
+
 def blind_numbers():
     """Numbers quoted in the text about the blind repetition.
 
@@ -1685,6 +1711,8 @@ def extract_bcdi_data():
       planes and the reconstruction of Fig. 1 (cropped around the
       particle);
     - ``strain_slices.npz``: central strain slices (Supplementary Fig. 2);
+    - ``phase_range.csv``: phase range of each final expert reconstruction
+      (Methods);
     - ``peak_planes.npz``, ``peak_asymmetry.csv``, ``runs_vs_expert.csv``,
       ``hard_case_slices.npz``: Supplementary Fig. 3.
 
@@ -1838,6 +1866,38 @@ def extract_bcdi_data():
             history[["particle", "folder", "scan", "A", "shared_support"]]
         )
     tables["peak_asymmetry.csv"] = pd.concat(frames, ignore_index=True)
+
+    # Phase range of every final expert reconstruction (Methods): the
+    # 1st to 99th percentile of the phase inside the expert's support, in
+    # units of pi, with the rms heterogeneous strain (%) for comparison.
+    rows = []
+    for _, row in tables["comparison_current.csv"].iterrows():
+        if not row["expert_final"]:
+            continue
+        name = config["expert_dirs"][row["particle"]]
+        path = os.path.join(
+            experiment,
+            "David",
+            name,
+            row["folder"],
+            f"S{int(row['scan'])}",
+            f"S{int(row['scan'])}_structural_properties.npz",
+        )
+        data = np.load(path)
+        support = data["support"] > 0
+        phase = data["phase"][support]
+        phase = phase[np.isfinite(phase)]
+        low, high = np.percentile(phase, [1, 99])
+        rows.append(
+            {
+                "particle": row["particle"],
+                "folder": row["folder"],
+                "scan": int(row["scan"]),
+                "phase_range_pi": (high - low) / np.pi,
+                "rms_strain_expert": np.nanstd(data["het_strain"][support]),
+            }
+        )
+    tables["phase_range.csv"] = pd.DataFrame(rows)
 
     # (l, m) every run of the two states: free LLK, support size and
     # distance to the expert's object, without the runs at the box edge.
