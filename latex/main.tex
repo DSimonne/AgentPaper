@@ -85,7 +85,7 @@ Today, such agents help pilot data collection and analyse data during the beamti
 The agent was set using a language model (Claude Opus 5.5, Anthropic) in Claude Code, an environment in which the model executes shell commands, reads and edits files, looks at images and submits jobs to the ESRF computing cluster (Fig. \ref{fig:schematic}; Methods).
 In order to avoid conflicts between multiple instances, each user's agents only writes only in its own folders, and does not control the instrument but rather suggests commands that the scientist runs.
 A package states what an operation does; a skill states when to use it, in which order, and most importantly how to tell that it has failed (Supplementary Table~1, Supplementary Note~1).
-Today, the ID01 Agent toolkit covers BCDI, Bragg ptychography, SXDM, DFXM and the piloting of a beamtime.
+Today, the ID01 Agent toolkit\cite{id01toolkit} covers BCDI, Bragg ptychography, SXDM, DFXM and the piloting of a beamtime.
 
 The skills were learned while the agent analysed experimental datasets, and presented its results to scientists.
 Each correction was recorded with its reason in the agent's logbook, and---once an analysis was complete---its rules were condensed into skills (Fig. \ref{fig:schematic}c).
@@ -155,9 +155,10 @@ Masking & Detector gaps cause artefacts in iterative phase retrieval\cite{masto2
 \subsection*{A fresh agent with only the skills repeats the analysis blind}
 A new agent was started with the trained skills and toolkit directives.
 It was given the raw data and experimental logbook, and barred from the expert's results, the earlier analysis and the logbooks and memory of the training (Methods).
-The agent worked by spawning a team.
+The agent worked by spawning a team, one session orchestrating the others\cite{hallie2026practices}.
 An analyst agent ran each step, and an independent reviewer agent, which saw only the evidence (figures, tables and parameters), checked it at three review points, after the inventory and preprocessing of the data (detector geometry, centring, masks), after phasing, and after the final reconstructions.
 The reviewer agent either passed the step, returned it for fixes or put a question to the scientist before the next step could start.
+A single agent that loads skills can do as well as a predefined team of specialists, and intermediate review steps are often redundant\cite{martin2026harnesses}; we kept the reviewer separate so that it judged the evidence without the analyst's reasoning.
 
 
 On the 35 scans that were solved, and for which an expert reconstruction exists, the blind agent matches the expert with a median Dice coefficient of 0.96 and a strain correlation of 0.95, against 0.97 and 0.95 for the training campaign (the supervised analysis described above, on the same scans; Fig. \ref{fig:blind}a,b); the five scans that the blind agent did not solve include the training campaign's two lowest strain correlations (0.64 and 0.78), which is why its median here is higher than over the 40 scans of Fig.~\ref{fig:comparison} (0.93).
