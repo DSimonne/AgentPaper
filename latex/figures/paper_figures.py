@@ -254,7 +254,8 @@ def central_slice(path, key="het_strain"):
     Returns
     -------
     tuple
-        (slice through the centre of mass along axis 0, extent in nm for
+        (slice through the centre of mass along axis 0, with the mean of
+        the array over the whole support subtracted; extent in nm for
         imshow as (left, right, bottom, top)).
     """
     data = np.load(path)
@@ -262,7 +263,12 @@ def central_slice(path, key="het_strain"):
     voxel = data["voxel_size"]
     # Centre of mass of the support along the first (CXI z) axis.
     index = int(round(np.argwhere(support)[:, 0].mean()))
-    values = np.where(support[index], data[key][index], np.nan)
+    # The mean of the heterogeneous strain depends on the reference chosen
+    # for the peak centre, to within one reciprocal-space pixel (d / box
+    # length, about 0.02 % here), and differs between two analyses of the
+    # same scan; it is removed, as in the correlation and rms of Fig. 2.
+    offset = np.nanmean(data[key][support])
+    values = np.where(support[index], data[key][index] - offset, np.nan)
     rows, cols = values.shape
     extent = (0, cols * voxel[2], 0, rows * voxel[1])
     return values, extent
