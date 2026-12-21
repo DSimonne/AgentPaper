@@ -1,6 +1,6 @@
 # Build the manuscript and the supplementary information.
 # `make figures` executes figures/figures.ipynb in place (rnice.env
-# kernel; needs the local figures/data_paths.json and access to the data).
+# kernel); it reads only data/, so it runs without access to the experiment.
 PYTHON ?= python3
 
 all: main.pdf supplementary.pdf

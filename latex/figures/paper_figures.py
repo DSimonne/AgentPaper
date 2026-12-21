@@ -1,13 +1,23 @@
 """Plotting functions for the figures of the paper.
 
 Called from ``figures.ipynb`` (one cell per figure). Plotting only: every
-number is read from the tables that the agent wrote in
-``summary`` and ``eval`` folders of the experiment (read-only), from the
-expert's and the agent's ``*_structural_properties.npz`` files, and from
-``../data/supervision_log.csv``. The location of the data and the names of
-the scans are read from ``data_paths.json`` in this folder, which is kept
-local; ``data_paths.example.json`` shows its format. Figures are saved as
-PDF and PNG in this folder and returned for display.
+figure is made from the files in ``../data`` of this repository, so that
+the figures can be remade without access to the experiment:
+
+- ``data/bcdi/``: the BCDI comparison tables, the per-run and per-scan
+  tables, and the arrays drawn (Bragg-peak planes, central slices and one
+  reconstruction cropped around the particle), written by
+  :func:`extract_bcdi_data`;
+- ``data/ptycho/``: the Bragg ptychography tables and slices, written by
+  :func:`extract_ptycho_data`;
+- ``data/supervision_log.csv`` and ``data/agent_activity.csv``.
+
+Only the two ``extract_*`` functions read the experiment folders (the
+agent's ``summary`` and ``eval`` tables, the expert's and the agent's
+reconstructions, the blind repetition); they find them through the local
+``data_paths.json`` in this folder (not published,
+``data_paths.example.json`` shows its format). Figures are saved as PDF
+and PNG in this folder and returned for display.
 """
 
 import itertools
@@ -19,13 +29,11 @@ import numpy as np
 import pandas as pd
 
 OUT = os.path.dirname(os.path.abspath(__file__))
-# Local configuration: data location and scan names (not published).
-with open(os.path.join(OUT, "data_paths.json")) as _handle:
-    CONFIG = json.load(_handle)
-EXP = CONFIG["experiment_dir"]
-SUMMARY = os.path.join(EXP, "Claude", "summary")
-EVAL = os.path.join(EXP, "Claude", "eval")
 DATA = os.path.join(os.path.dirname(OUT), "data")
+# Data of the BCDI figures, written by extract_bcdi_data().
+BCDI_DATA = os.path.join(DATA, "bcdi")
+# Local configuration, needed only to re-extract the data (not published).
+CONFIG_PATH = os.path.join(OUT, "data_paths.json")
 
 # One colour per particle, used in every figure.
 PARTICLE_COLOURS = {
@@ -47,9 +55,8 @@ CATEGORY_COLOURS = {
     "status": "#c7c7c7",
 }
 
-# Scans without a final reconstruction by the expert (his analysis was
-# preliminary; one used a placeholder detector distance): not compared.
-FLAGGED = {(folder, scan) for folder, scan in CONFIG["flagged"]}
+# Experiment folder name of each particle in the blind repetition.
+BLIND_PARTICLES = {"P2": "strong", "P4": "moderate", "H6": "twinned"}
 
 plt.rcParams.update(
     {
@@ -82,41 +89,42 @@ def save(fig, name):
         fig.savefig(os.path.join(OUT, f"{name}.{ext}"), bbox_inches="tight")
 
 
+def load_config():
+    """Read the local configuration (data location and scan names).
+
+    Only the ``extract_*`` functions need it.
+
+    Returns
+    -------
+    dict
+        Content of ``data_paths.json``.
+    """
+    with open(CONFIG_PATH) as handle:
+        return json.load(handle)
+
+
 def load_comparison(version="current"):
     """Read the agent-versus-expert lab-frame comparison of every scan.
 
     Parameters
     ----------
     version : str
-        ``"current"``: the agent's final versions as they stand now
-        (``<particle>_vs_david_lab_current.csv``; the campaign table is used
-        for a particle without one, whose finals did not change).
+        ``"current"``: the agent's final versions as they stand now.
         ``"campaign"``: the final versions at the end of the BCDI campaign
-        (``<particle>_vs_david_lab.csv``).
+        (before 21 strained scans were replaced by ConvexAD-based
+        reconstructions).
 
     Returns
     -------
     pandas.DataFrame
         One row per scan with columns particle, folder, scan, tag, dice,
-        strain_corr, rms_me, rms_david and flagged.
+        strain_corr, rms_agent, rms_expert (rms heterogeneous strain, %),
+        expert_final and flagged (no final expert reconstruction: not
+        compared).
     """
-    frames = []
-    for particle in PARTICLES:
-        name = CONFIG["tables"][particle]
-        campaign_path = os.path.join(SUMMARY, f"{name}_vs_david_lab.csv")
-        current_path = os.path.join(
-            SUMMARY, f"{name}_vs_david_lab_current.csv"
-        )
-        use_current = version == "current" and os.path.exists(current_path)
-        path = current_path if use_current else campaign_path
-        table = pd.read_csv(path)
-        table["particle"] = particle
-        frames.append(table)
-    table = pd.concat(frames, ignore_index=True)
-    table["flagged"] = [
-        (folder, int(scan)) in FLAGGED
-        for folder, scan in zip(table["folder"], table["scan"])
-    ]
+    path = os.path.join(BCDI_DATA, f"comparison_{version}.csv")
+    table = pd.read_csv(path)
+    table["flagged"] = ~table["expert_final"]
     return table
 
 
@@ -130,7 +138,7 @@ def replaced_versions():
         campaign, with the columns of :func:`load_comparison` suffixed
         ``_campaign`` and ``_current``.
     """
-    keys = ["particle", "folder", "scan"]
+    keys = ["particle", "dataset", "scan"]
     merged = load_comparison("campaign").merge(
         load_comparison("current"),
         on=keys,
@@ -199,8 +207,8 @@ def figure_comparison():
     for particle, sub in table.groupby("particle"):
         good = sub[~sub["flagged"]]
         ax.plot(
-            good["rms_david"],
-            good["rms_me"],
+            good["rms_expert"],
+            good["rms_agent"],
             "o",
             ms=3,
             color=PARTICLE_COLOURS[particle],
@@ -268,32 +276,22 @@ def figure_slices():
     matplotlib.figure.Figure
         The figure, also saved in this folder.
     """
-    cases = [
-        (
-            PARTICLE_NAMES[key],
-            CONFIG["slice_cases"][key]["agent"],
-            CONFIG["slice_cases"][key]["expert"],
-            CONFIG["slice_cases"][key]["scan"],
-        )
-        for key in ("moderate", "strong", "twinned")
-    ]
+    # Central slices and their extents, from extract_bcdi_data().
+    slices = np.load(os.path.join(BCDI_DATA, "strain_slices.npz"))
     fig, axes = plt.subplots(
         2, 3, figsize=(7.2, 5.0), gridspec_kw={"hspace": 0.55, "wspace": 0.35}
     )
-    for column, (title, agent_dir, expert_dir, scan) in enumerate(cases):
+    for column, particle in enumerate(("moderate", "strong", "twinned")):
+        title = PARTICLE_NAMES[particle]
         half = 0.0
-        for row, (who, folder) in enumerate(
-            (
-                ("expert", os.path.join(EXP, expert_dir)),
-                ("agent", os.path.join(EXP, agent_dir)),
-            )
-        ):
-            path = os.path.join(folder, f"{scan}_structural_properties.npz")
+        for row, who in enumerate(("expert", "agent")):
             ax = axes[row, column]
-            if not os.path.exists(path):
+            key = f"{particle}_{who}"
+            if key not in slices:
                 ax.text(0.5, 0.5, "missing", ha="center")
                 continue
-            values, extent = central_slice(path)
+            values = slices[key]
+            extent = tuple(slices[f"{key}_extent"])
             # Centre each slice on its object, then share the field of view
             # of the column, so that the two sizes compare directly.
             rows, columns = np.nonzero(np.isfinite(values))
@@ -333,15 +331,11 @@ def figure_slices():
     return fig
 
 
-# Paths of the hard case: two states of the strongly strained particle.
-CLAUDE = os.path.join(EXP, "Claude")
-LOW_STATE = CONFIG["low_state"]
-HIGH_STATE = CONFIG["high_state"]
-# low: free support; collapsed: free support at high asymmetry; shared:
-# convex hull of the low-asymmetry object kept fixed, 200 starts; expert.
-HARD_CASE = {
-    key: os.path.join(EXP, path) for key, path in CONFIG["hard_case"].items()
-}
+# Reconstructions of the hard case, two states of the strongly strained
+# particle (paths in data_paths.json, key hard_case). low: free support;
+# collapsed: free support at high asymmetry; shared: convex hull of the
+# low-asymmetry object kept fixed, 200 starts; expert.
+HARD_CASE_KEYS = ("low", "collapsed", "shared", "expert")
 
 
 def load_object(path):
@@ -405,28 +399,25 @@ def amplitude_support(obj, level):
     return labels == np.bincount(labels.ravel())[1:].argmax() + 1
 
 
-def show_object_slice(ax, obj, key, half_width=450.0, level=None):
-    """Show a slice through the centre of mass, in nm, centred on it.
+def object_slice(obj, key, level=None):
+    """Slice through the centre of mass, in nm, centred on it.
 
     Parameters
     ----------
-    ax : matplotlib.axes.Axes
-        Target axes.
     obj : dict
         Output of :func:`load_object`.
     key : str
         "amplitude" (normalised, whole slice) or "het_strain" (inside the
         support only).
-    half_width : float
-        Half width of the field of view in nm, the same for every panel.
     level : float or None
         If given, the support is the amplitude isosurface at this fraction
         of the maximum instead of the stored support.
 
     Returns
     -------
-    matplotlib.image.AxesImage
-        The image, for a colour bar.
+    tuple
+        (2D slice, extent in nm for imshow as (left, right, bottom, top)
+        with the centre of mass of the support at the origin).
     """
     support = (
         obj["support"] if level is None else amplitude_support(obj, level)
@@ -436,18 +427,43 @@ def show_object_slice(ax, obj, key, half_width=450.0, level=None):
     index = int(round(centre[0]))
     if key == "amplitude":
         values = obj["amplitude"][index] / obj["amplitude"][support].max()
-        style = {"cmap": "Greys_r", "vmin": 0, "vmax": 1}
     else:
         values = np.where(support[index], obj["het_strain"][index], np.nan)
-        style = {"cmap": "RdBu_r", "vmin": -0.05, "vmax": 0.05}
     rows, cols = values.shape
-    # Extent in nm with the centre of mass of the support at the origin.
     extent = (
         -centre[2] * voxel[2],
         (cols - centre[2]) * voxel[2],
         -centre[1] * voxel[1],
         (rows - centre[1]) * voxel[1],
     )
+    return values, extent
+
+
+def show_object_slice(ax, values, extent, key, half_width=450.0):
+    """Show a slice from :func:`object_slice` with a shared field of view.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Target axes.
+    values : numpy.ndarray
+        2D slice.
+    extent : tuple of float
+        Extent in nm (left, right, bottom, top).
+    key : str
+        "amplitude" or "het_strain" (sets the colour map and range).
+    half_width : float
+        Half width of the field of view in nm, the same for every panel.
+
+    Returns
+    -------
+    matplotlib.image.AxesImage
+        The image, for a colour bar.
+    """
+    if key == "amplitude":
+        style = {"cmap": "Greys_r", "vmin": 0, "vmax": 1}
+    else:
+        style = {"cmap": "RdBu_r", "vmin": -0.05, "vmax": 0.05}
     image = ax.imshow(values, origin="lower", extent=extent, **style)
     ax.set_xlim(-half_width, half_width)
     ax.set_ylim(-half_width, half_width)
@@ -456,38 +472,58 @@ def show_object_slice(ax, obj, key, half_width=450.0, level=None):
     return image
 
 
-def show_peak(ax, folder, asymmetry, half_width=40):
-    """Log intensity of a Bragg peak in the rocking-angle plane.
+def peak_plane(path, half_width=40):
+    """Rocking-angle plane of a Bragg peak around its maximum.
 
     Parameters
     ----------
-    ax : matplotlib.axes.Axes
-        Target axes.
-    folder : str
-        Key of the state in ``CONFIG["peak_inputs"]`` ("low" or "high").
-    asymmetry : float
-        Peak asymmetry index of the scan, written on the panel.
+    path : str
+        PyNX input file ``*_pynx_input_data.npz`` (detector frames,
+        rocking angle along axis 0).
     half_width : int
         Half width of the view in pixels around the maximum.
 
     Returns
     -------
-    None
+    tuple
+        (plane cropped to the view, in photons; maximum of the whole plane,
+        the top of the colour scale).
     """
-    path = os.path.join(EXP, CONFIG["peak_inputs"][folder])
     intensity = np.load(path)["data"].astype(float)
     peak = np.unravel_index(np.argmax(intensity), intensity.shape)
     # Plane containing the rocking axis (axis 0) through the maximum.
     plane = intensity[:, peak[1], :]
     rock = slice(max(peak[0] - half_width, 0), peak[0] + half_width)
     cols = slice(max(peak[2] - half_width, 0), peak[2] + half_width)
+    return plane[rock, cols], plane.max()
+
+
+def show_peak(ax, plane, maximum, asymmetry):
+    """Log intensity of a Bragg peak in the rocking-angle plane.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Target axes.
+    plane : numpy.ndarray
+        Plane from :func:`peak_plane`, in photons.
+    maximum : float
+        Top of the colour scale, in photons.
+    asymmetry : float
+        Peak asymmetry index of the scan, written on the panel.
+
+    Returns
+    -------
+    matplotlib.image.AxesImage
+        The image, for a colour bar.
+    """
     from matplotlib.colors import LogNorm
 
     image = ax.imshow(
-        np.maximum(plane[rock, cols], 0.5),
+        np.maximum(plane, 0.5),
         origin="lower",
         cmap="magma",
-        norm=LogNorm(1.0, plane.max()),
+        norm=LogNorm(1.0, maximum),
         aspect="auto",
     )
     ax.set_xticks([])
@@ -528,8 +564,9 @@ def figure_figures_of_merit():
     last = [fig.add_subplot(grid[3, 6 * k : 6 * k + 5]) for k in range(2)]
 
     # (a, b) the Bragg peak loses its centrosymmetry with strain.
-    show_peak(top[0], "low", 0.2454)
-    image = show_peak(top[1], "high", 0.5927)
+    peaks = np.load(os.path.join(BCDI_DATA, "peak_planes.npz"))
+    show_peak(top[0], peaks["low"], float(peaks["low_max"]), 0.2454)
+    image = show_peak(top[1], peaks["high"], float(peaks["high_max"]), 0.5927)
     # Colour scale (photons) as an inset, to keep panel c free.
     inset = top[1].inset_axes([0.5, 0.1, 0.45, 0.05])
     bar = fig.colorbar(image, cax=inset, orientation="horizontal")
@@ -538,27 +575,31 @@ def figure_figures_of_merit():
     top[0].set_title("a", loc="left", fontweight="bold")
     top[1].set_title("b", loc="left", fontweight="bold")
 
-    runs = pd.read_csv(os.path.join(EVAL, "runs_vs_david.csv"))
-    runs = runs[~runs["edge"]]
-    selection = runs[runs["folder"].isin([LOW_STATE, HIGH_STATE])]
+    # Runs of the two states, without the runs at the edge of the box.
+    selection = pd.read_csv(os.path.join(BCDI_DATA, "runs_vs_expert.csv"))
+    states = selection.groupby("dataset")["state"].first()
     styles = {
-        LOW_STATE: ("o", "$A$ = 0.25"),
-        HIGH_STATE: ("^", "$A$ = 0.55 and 0.59"),
+        folder: {
+            "low": ("o", "$A$ = 0.25"),
+            "high": ("^", "$A$ = 0.55 and 0.59"),
+        }[state]
+        for folder, state in states.items()
     }
+    low_state = states[states == "low"].index[0]
 
     # (l) free log-likelihood does not rank right and wrong runs.
     ax = last[0]
     labelled = set()
-    for (folder, scan), sub in selection.groupby(["folder", "scan"]):
+    for (folder, scan), sub in selection.groupby(["dataset", "scan"]):
         marker, label = styles[folder]
         # Normalise by the median of each scan: LLK scales with the counts.
         ax.plot(
-            sub["R_david"],
+            sub["R_expert"],
             sub["llkf"] / sub["llkf"].median(),
             marker,
             ms=1.8,
             alpha=0.7,
-            color="C0" if folder == LOW_STATE else "C1",
+            color="C0" if folder == low_state else "C1",
             label=None if folder in labelled else label,
         )
         labelled.add(folder)
@@ -577,9 +618,9 @@ def figure_figures_of_merit():
 
     # (m) support size does: every run below ~35k voxels is wrong.
     ax = last[1]
-    for folder, sub in selection.groupby("folder"):
+    for folder, sub in selection.groupby("dataset"):
         marker, _ = styles[folder]
-        ax.plot(sub["nsup"] / 1e3, sub["R_david"], marker, ms=1.8, alpha=0.7)
+        ax.plot(sub["nsup"] / 1e3, sub["R_expert"], marker, ms=1.8, alpha=0.7)
     ax.axvspan(55, 70, color="0.9", zorder=0)
     ax.set_xlabel("support size (10$^3$ voxels)")
     ax.set_ylabel(r"distance $R$ to the expert object")
@@ -588,22 +629,12 @@ def figure_figures_of_merit():
 
     # (c) peak asymmetry index A of every final scan and its strategy.
     ax = top[2]
-    free = CONFIG["free_support_scans"]
-    free_strained = {
-        tuple(x) for key in ("strong", "moderate") for x in free[key]
-    }
-    twinned_shared = {tuple(x) for x in free["twinned_except"]}
+    asymmetry = pd.read_csv(os.path.join(BCDI_DATA, "peak_asymmetry.csv"))
     for position, particle in enumerate(PARTICLES):
-        name = CONFIG["tables"][particle]
-        history = pd.read_csv(os.path.join(SUMMARY, f"{name}_history.csv"))
+        history = asymmetry[asymmetry["particle"] == particle]
         for _, row in history.iterrows():
-            scan = (row["folder"], int(row["scan"]))
-            # Free support only for the reference scans of the strained
-            # particles and for most scans of the twinned particle.
-            if particle == "twinned":
-                shared = scan in twinned_shared
-            else:
-                shared = scan not in free_strained
+            # Support taken from another scan of the same particle.
+            shared = row["shared_support"]
             jitter = 0.15 * np.sin(13.0 * row["A"] * 100)
             ax.plot(
                 position + jitter,
@@ -634,18 +665,20 @@ def figure_figures_of_merit():
     }
     letters_amp = "defg"
     letters_strain = "hijk"
-    for column, key in enumerate(("low", "collapsed", "shared", "expert")):
-        obj = load_object(HARD_CASE[key])
-        # The agent's objects are cut at 0.20 of the maximum amplitude, the
-        # level at which the correct one has the expert's volume; the
-        # automatic level (0.45) cut the weak, strained edge. The expert's
-        # object keeps its own surface.
-        level = None if key == "expert" else 0.20
+    # Slices from extract_bcdi_data() (support levels explained there).
+    cuts = np.load(os.path.join(BCDI_DATA, "hard_case_slices.npz"))
+    for column, key in enumerate(HARD_CASE_KEYS):
         amp_image = show_object_slice(
-            middle[column], obj, "amplitude", level=level
+            middle[column],
+            cuts[f"{key}_amplitude"],
+            tuple(cuts[f"{key}_amplitude_extent"]),
+            "amplitude",
         )
         strain_image = show_object_slice(
-            bottom[column], obj, "het_strain", level=level
+            bottom[column],
+            cuts[f"{key}_het_strain"],
+            tuple(cuts[f"{key}_het_strain_extent"]),
+            "het_strain",
         )
         middle[column].set_facecolor("black")
         middle[column].set_title(titles[key], fontsize=5, loc="right")
@@ -1099,7 +1132,7 @@ def comparison_numbers(table):
         Counts and medians over the comparable (not flagged) scans.
     """
     good = table[~table["flagged"]]
-    rms_ratio = good["rms_me"] / good["rms_david"]
+    rms_ratio = good["rms_agent"] / good["rms_expert"]
     return pd.Series(
         {
             "scans compared": len(table),
@@ -1116,13 +1149,12 @@ def comparison_numbers(table):
     )
 
 
-# Scan whose Bragg peak is shown in Fig. 1: the low-asymmetry state of the
-# strongly strained particle, and the agent's final reconstruction of it.
-PATTERN_SCAN = os.path.join(EXP, CONFIG["pattern_scan"])
-PATTERN_OBJECT = os.path.join(EXP, CONFIG["pattern_object"])
+# Fig. 1 shows the Bragg peak of the low-asymmetry state of the strongly
+# strained particle and the agent's final reconstruction of it (paths in
+# data_paths.json, keys pattern_scan and pattern_object).
 
 
-def load_reciprocal_space(path=PATTERN_SCAN):
+def load_reciprocal_space(path):
     """Intensity gridded in reciprocal space, with q relative to the peak.
 
     Parameters
@@ -1251,52 +1283,70 @@ def draw_triad(ax, origin, length, labels):
         ax.text(*tip, label, fontsize=6, ha="center", va="center")
 
 
-def plot_bragg_peak_3d(ax, intensity, dqx, dqy, dqz, half_width=0.2, step=2):
-    """Three orthogonal log-intensity planes through a Bragg peak, in 3D.
+def bragg_peak_planes(intensity, dqx, dqy, dqz, half_width=0.2, step=2):
+    """Three orthogonal planes through the maximum of a Bragg peak.
 
     Parameters
     ----------
-    ax : mpl_toolkits.mplot3d.axes3d.Axes3D
-        Target axes.
     intensity : numpy.ndarray
         3D intensity in reciprocal space.
     dqx, dqy, dqz : numpy.ndarray
         Axes in nm^-1 from the peak maximum.
     half_width : float
-        Half width of the region drawn, in nm^-1.
+        Half width of the region kept, in nm^-1.
     step : int
         Down-sampling of the planes, for drawing speed.
 
     Returns
     -------
-    None
+    dict
+        qx, qy, qz (kept axes, nm^-1); plane_x, plane_y, plane_z (photons,
+        planes normal to each axis through the maximum); maximum (photons,
+        top of the colour scale).
     """
     peak = np.unravel_index(np.argmax(intensity), intensity.shape)
     keep = [
         np.flatnonzero(np.abs(axis) <= half_width)[::step]
         for axis in (dqx, dqy, dqz)
     ]
+    qx, qy, qz = (axis[k] for axis, k in zip((dqx, dqy, dqz), keep))
+    return {
+        "qx": qx,
+        "qy": qy,
+        "qz": qz,
+        "plane_x": intensity[peak[0]][np.ix_(keep[1], keep[2])],
+        "plane_y": intensity[:, peak[1], :][np.ix_(keep[0], keep[2])],
+        "plane_z": intensity[:, :, peak[2]][np.ix_(keep[0], keep[1])],
+        "maximum": intensity.max(),
+    }
+
+
+def plot_bragg_peak_3d(ax, planes, half_width=0.2):
+    """Three orthogonal log-intensity planes through a Bragg peak, in 3D.
+
+    Parameters
+    ----------
+    ax : mpl_toolkits.mplot3d.axes3d.Axes3D
+        Target axes.
+    planes : dict or numpy.lib.npyio.NpzFile
+        Output of :func:`bragg_peak_planes`.
+    half_width : float
+        Half width of the region drawn, in nm^-1.
+
+    Returns
+    -------
+    matplotlib.cm.ScalarMappable
+        Mappable for a colour bar.
+    """
     from matplotlib.colors import LogNorm
 
-    norm = LogNorm(1.0, intensity.max())
-    qx, qy, qz = (axis[k] for axis, k in zip((dqx, dqy, dqz), keep))
+    norm = LogNorm(1.0, float(planes["maximum"]))
+    qx, qy, qz = planes["qx"], planes["qy"], planes["qz"]
     # Plane through the peak normal to each axis, coloured by log intensity.
     planes = [
-        (
-            np.meshgrid(qy, qz, indexing="ij"),
-            0,
-            intensity[peak[0]][np.ix_(keep[1], keep[2])],
-        ),
-        (
-            np.meshgrid(qx, qz, indexing="ij"),
-            1,
-            intensity[:, peak[1], :][np.ix_(keep[0], keep[2])],
-        ),
-        (
-            np.meshgrid(qx, qy, indexing="ij"),
-            2,
-            intensity[:, :, peak[2]][np.ix_(keep[0], keep[1])],
-        ),
+        (np.meshgrid(qy, qz, indexing="ij"), 0, planes["plane_x"]),
+        (np.meshgrid(qx, qz, indexing="ij"), 1, planes["plane_y"]),
+        (np.meshgrid(qx, qy, indexing="ij"), 2, planes["plane_z"]),
     ]
     for (first, second), normal_axis, cut in planes:
         log_cut = np.log10(cut + 1.0)
@@ -1345,54 +1395,7 @@ def plot_bragg_peak_3d(ax, intensity, dqx, dqy, dqz, half_width=0.2, step=2):
     return plt.cm.ScalarMappable(norm=norm, cmap="magma")
 
 
-def plot_bragg_cut(ax, intensity, axis_index, axes_q, labels, half_width=0.25):
-    """Central cut of the log intensity through the peak maximum.
-
-    Parameters
-    ----------
-    ax : matplotlib.axes.Axes
-        Target axes.
-    intensity : numpy.ndarray
-        3D intensity in reciprocal space.
-    axis_index : int
-        Axis held fixed at the maximum (0, 1 or 2).
-    axes_q : tuple of numpy.ndarray
-        The three q axes in nm^-1.
-    labels : tuple of str
-        Labels of the horizontal and vertical axes.
-    half_width : float
-        Half width of the view, in nm^-1.
-
-    Returns
-    -------
-    matplotlib.image.AxesImage
-        The image, for a colour bar.
-    """
-    peak = np.unravel_index(np.argmax(intensity), intensity.shape)
-    cut = np.take(intensity, peak[axis_index], axis=axis_index)
-    others = [k for k in range(3) if k != axis_index]
-    vertical, horizontal = (axes_q[k] for k in others)
-    image = ax.imshow(
-        np.log10(cut + 1.0),
-        origin="lower",
-        cmap="magma",
-        vmin=0,
-        vmax=np.log10(intensity.max()),
-        aspect="equal",
-        extent=(horizontal[0], horizontal[-1], vertical[0], vertical[-1]),
-        interpolation="bilinear",
-    )
-    ax.set_xlim(-half_width, half_width)
-    ax.set_ylim(-half_width, half_width)
-    ax.set_xlabel(labels[0], labelpad=1)
-    ax.set_ylabel(labels[1], labelpad=1)
-    ax.set_xticks([-0.2, 0, 0.2])
-    ax.set_yticks([-0.2, 0, 0.2])
-    ax.tick_params(labelsize=5)
-    return image
-
-
-def plot_particle_3d(ax, path=PATTERN_OBJECT, limit=0.03):
+def plot_particle_3d(ax, path=None, limit=0.03):
     """Surface of a reconstructed particle coloured by its strain.
 
     Parameters
@@ -1400,7 +1403,9 @@ def plot_particle_3d(ax, path=PATTERN_OBJECT, limit=0.03):
     ax : mpl_toolkits.mplot3d.axes3d.Axes3D
         Target axes.
     path : str
-        cdiutils ``*_structural_properties.npz`` file.
+        cdiutils ``*_structural_properties.npz`` file, or the same arrays
+        cropped around the particle; default the one of Fig. 1 in
+        ``data/bcdi/particle_object.npz``.
     limit : float
         Colour range of the heterogeneous strain, in %.
 
@@ -1412,6 +1417,8 @@ def plot_particle_3d(ax, path=PATTERN_OBJECT, limit=0.03):
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
     from scipy.ndimage import gaussian_filter
 
+    if path is None:
+        path = os.path.join(BCDI_DATA, "particle_object.npz")
     obj = load_object(path)
     voxel = obj["voxel_size"]
     # Isosurface of the smoothed, normalised amplitude: smoother than the
@@ -1465,7 +1472,7 @@ def figure_schematic():
     matplotlib.figure.Figure
         The figure, also saved in this folder.
     """
-    intensity, dqx, dqy, dqz = load_reciprocal_space()
+    planes = np.load(os.path.join(BCDI_DATA, "bragg_peak_planes.npz"))
     fig = plt.figure(figsize=(7.2, 6.0))
     grid = fig.add_gridspec(
         2,
@@ -1476,7 +1483,7 @@ def figure_schematic():
         wspace=0.15,
     )
     ax_peak = fig.add_subplot(grid[0, 1], projection="3d")
-    mappable = plot_bragg_peak_3d(ax_peak, intensity, dqx, dqy, dqz)
+    mappable = plot_bragg_peak_3d(ax_peak, planes)
     ax_peak.set_title("a", loc="left", fontweight="bold", x=-0.25)
     ax_bar = fig.add_subplot(grid[0, 2])
     bar = fig.colorbar(mappable, cax=ax_bar)
@@ -1500,6 +1507,369 @@ def figure_schematic():
     ax_scheme.set_title("c", loc="left", fontweight="bold")
     save(fig, "fig1_schematic")
     return fig
+
+
+# ------------------------------------------------------------------
+# Blind repetition (Fig. 3 of the paper, file fig5_blind_rerun)
+# ------------------------------------------------------------------
+
+
+def figure_blind():
+    """Blind repetition against the expert, with the training campaign.
+
+    a, Dice coefficient and b, strain correlation of the blind agent's
+    reconstructions with the expert's, on the agent's 10 nm grid, for the
+    scans that the blind agent solved and the expert finalised, sorted
+    within each crystal; the training campaign on the same scans in grey.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure, also saved in this folder.
+    """
+    table = pd.read_csv(os.path.join(BCDI_DATA, "blind_vs_expert.csv"))
+    shown = table["expert_final"] & table["blind_dice"].notna()
+    table = table[shown]
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.8), sharex=True)
+    start = 0
+    ticks = []
+    for particle in PARTICLES:
+        sub = table[table["particle"] == particle]
+        sub = sub.sort_values("blind_dice").reset_index(drop=True)
+        positions = start + sub.index.values
+        colour = PARTICLE_COLOURS[particle]
+        for ax, quantity in zip(axes, ("dice", "corr")):
+            # Training campaign in grey, behind the blind agent.
+            ax.scatter(
+                positions,
+                sub[f"campaign_{quantity}"],
+                s=14,
+                color="0.7",
+                zorder=1,
+            )
+            for kind, marker, face in (
+                ("standard", "o", colour),
+                ("route", "s", colour),
+                ("flagged", "o", "none"),
+            ):
+                chosen = (sub["kind"] == kind).values
+                ax.scatter(
+                    positions[chosen],
+                    sub[f"blind_{quantity}"][chosen],
+                    s=18,
+                    marker=marker,
+                    facecolors=face,
+                    edgecolors=colour,
+                    zorder=2,
+                )
+        ticks.append((start + (len(sub) - 1) / 2, PARTICLE_NAMES[particle]))
+        start += len(sub) + 2
+    axes[0].set_ylabel("Dice coefficient")
+    axes[1].set_ylabel("strain correlation")
+    for ax, letter in zip(axes, "ab"):
+        ax.set_xticks([position for position, _ in ticks])
+        ax.set_xticklabels([name.replace(" ", "\n") for _, name in ticks])
+        ax.set_title(letter, loc="left", fontweight="bold")
+    axes[0].set_ylim(0.8, 1.0)
+    axes[1].set_ylim(0.6, 1.0)
+    for marker, face, label in (
+        ("o", "k", "blind, no flag"),
+        ("s", "k", "blind, strained-crystal route"),
+        ("o", "none", "blind, data or quality flag"),
+    ):
+        axes[1].scatter(
+            [],
+            [],
+            s=18,
+            marker=marker,
+            facecolors=face,
+            edgecolors="k",
+            label=label,
+        )
+    axes[1].scatter([], [], s=14, color="0.7", label="training campaign")
+    axes[1].legend(fontsize=6.5, loc="lower right", frameon=False)
+    fig.tight_layout()
+    save(fig, "fig5_blind_rerun")
+    return fig
+
+
+def blind_numbers():
+    """Numbers quoted in the text about the blind repetition.
+
+    Returns
+    -------
+    pandas.Series
+        Status counts over the 43 scans, and medians against the expert of
+        the blind agent and of the training campaign on the same scans.
+    """
+    table = pd.read_csv(os.path.join(BCDI_DATA, "blind_vs_expert.csv"))
+    shown = table[table["expert_final"] & table["blind_dice"].notna()]
+    route = shown[shown["kind"] == "route"]
+    numbers = table["blind_status"].value_counts().to_dict()
+    numbers.update(
+        {
+            "comparable scans": len(shown),
+            "blind Dice median": shown["blind_dice"].median(),
+            "blind strain corr median": shown["blind_corr"].median(),
+            "campaign Dice median": shown["campaign_dice"].median(),
+            "campaign strain corr median": shown["campaign_corr"].median(),
+            "route scans": len(route),
+            "route blind Dice median": route["blind_dice"].median(),
+            "route blind strain corr median": route["blind_corr"].median(),
+            "route campaign Dice median": route["campaign_dice"].median(),
+            "route campaign strain corr median": route[
+                "campaign_corr"
+            ].median(),
+        }
+    )
+    return pd.Series(numbers)
+
+
+# ------------------------------------------------------------------
+# Extraction of the BCDI data from the experiment (local)
+# ------------------------------------------------------------------
+
+
+def crop_object(obj, margin=6):
+    """Crop a reconstruction to the box of its support plus a margin.
+
+    Parameters
+    ----------
+    obj : dict
+        Output of :func:`load_object`.
+    margin : int
+        Voxels kept around the support on each side (more than the
+        smoothing and isosurface of :func:`plot_particle_3d` reach).
+
+    Returns
+    -------
+    dict
+        The same keys, arrays cropped, in float32: amplitude normalised to
+        its maximum in the support and rounded to 1e-5, strain (%) rounded
+        to 1e-6 (far below what is drawn; also keeps the compressed bytes
+        free of strings that the release check reads as e-mail addresses).
+    """
+    indices = np.argwhere(obj["support"])
+    low = np.maximum(indices.min(axis=0) - margin, 0)
+    high = indices.max(axis=0) + margin + 1
+    box = tuple(slice(a, b) for a, b in zip(low, high))
+    amplitude = obj["amplitude"] / obj["amplitude"][obj["support"]].max()
+    return {
+        "amplitude": np.round(amplitude[box], 5).astype(np.float32),
+        "support": obj["support"][box],
+        "het_strain": np.round(obj["het_strain"][box], 6).astype(np.float32),
+        "voxel_size": obj["voxel_size"],
+    }
+
+
+def extract_bcdi_data():
+    """Write the data behind the BCDI figures to ``data/bcdi``.
+
+    Reads the experiment through ``data_paths.json`` (local): the agent's
+    ``summary`` and ``eval`` tables, the expert's and the agent's
+    reconstructions, the PyNX input frames of two scans and the tables of
+    the blind repetition. Writes, in ``data/bcdi``:
+
+    - ``comparison_current.csv``, ``comparison_campaign.csv``: agent
+      against expert per scan (Fig. 2, Methods), for the current finals
+      and the finals at the end of the campaign;
+    - ``blind_vs_expert.csv``: blind repetition and training campaign
+      against the expert per scan (Fig. 3);
+    - ``bragg_peak_planes.npz``, ``particle_object.npz``: the Bragg peak
+      planes and the reconstruction of Fig. 1 (cropped around the
+      particle);
+    - ``strain_slices.npz``: central strain slices (Supplementary Fig. 2);
+    - ``peak_planes.npz``, ``peak_asymmetry.csv``, ``runs_vs_expert.csv``,
+      ``hard_case_slices.npz``: Supplementary Fig. 3.
+
+    Light enough for the login node (about 1 GB of memory).
+
+    Returns
+    -------
+    None
+    """
+    config = load_config()
+    experiment = config["experiment_dir"]
+    summary = os.path.join(experiment, "Claude", "summary")
+    evaluation = os.path.join(experiment, "Claude", "eval")
+    os.makedirs(BCDI_DATA, exist_ok=True)
+    # Tables to write, by file name (written at the end, see below).
+    tables = {}
+
+    # Agent against expert. Scans without a final expert reconstruction
+    # (his analysis was preliminary; one used a placeholder detector
+    # distance) are kept with expert_final False and not compared.
+    not_final = {(folder, int(scan)) for folder, scan in config["flagged"]}
+    columns = [
+        "particle",
+        "folder",
+        "scan",
+        "tag",
+        "dice",
+        "strain_corr",
+        "rms_agent",
+        "rms_expert",
+        "expert_final",
+    ]
+    for version, suffix in (("campaign", ""), ("current", "_current")):
+        frames = []
+        for particle in PARTICLES:
+            name = config["tables"][particle]
+            path = os.path.join(summary, f"{name}_vs_david_lab{suffix}.csv")
+            if not os.path.exists(path):
+                # Finals of this particle did not change after the campaign.
+                path = os.path.join(summary, f"{name}_vs_david_lab.csv")
+            table = pd.read_csv(path)
+            table = table.rename(
+                columns={"rms_me": "rms_agent", "rms_david": "rms_expert"}
+            )
+            table["particle"] = particle
+            table["expert_final"] = [
+                (folder, int(scan)) not in not_final
+                for folder, scan in zip(table["folder"], table["scan"])
+            ]
+            frames.append(table[columns])
+        tables[f"comparison_{version}.csv"] = pd.concat(
+            frames, ignore_index=True
+        )
+
+    # Blind repetition: status and route of each scan, and its agreement
+    # with the expert next to the training campaign's, on the 10 nm grid.
+    blind = config["blind_rerun"]
+    table = pd.read_csv(
+        os.path.join(blind, "Comparison", "ComparisonTable.csv")
+    )
+    flags = pd.read_csv(
+        os.path.join(blind, "phasing", "flags_step2.tsv"), sep="\t"
+    )
+    keys = ["particle", "folder", "scan"]
+    table = table.merge(flags[[*keys, "flag"]], how="left", on=keys)
+    # Strained-crystal route: started from a support found freely on other
+    # scans of the same crystal (R3b), or one of the two donor scans.
+    route = table["flag"].fillna("").str.startswith(("R3b", "donor"))
+    table["kind"] = "standard"
+    table.loc[table["blind_status"] != "phased", "kind"] = "flagged"
+    table.loc[route, "kind"] = "route"
+    table["particle"] = table["particle"].map(BLIND_PARTICLES)
+    table["expert_final"] = table["expert_final"].astype(bool)
+    table = table.rename(
+        columns={
+            "bE10_dice": "blind_dice",
+            "bE10_corr": "blind_corr",
+            "paper_dice": "campaign_dice",
+            "paper_corr": "campaign_corr",
+        }
+    )
+    tables["blind_vs_expert.csv"] = table[
+        [
+            *keys,
+            "expert_final",
+            "blind_status",
+            "kind",
+            "blind_dice",
+            "blind_corr",
+            "campaign_dice",
+            "campaign_corr",
+        ]
+    ]
+
+    # Fig. 1: Bragg peak planes and the reconstruction of the same scan.
+    intensity, dqx, dqy, dqz = load_reciprocal_space(
+        os.path.join(experiment, config["pattern_scan"])
+    )
+    np.savez_compressed(
+        os.path.join(BCDI_DATA, "bragg_peak_planes.npz"),
+        **bragg_peak_planes(intensity, dqx, dqy, dqz),
+    )
+    obj = load_object(os.path.join(experiment, config["pattern_object"]))
+    np.savez_compressed(
+        os.path.join(BCDI_DATA, "particle_object.npz"), **crop_object(obj)
+    )
+
+    # Supplementary Fig. 2: central strain slices, expert and agent.
+    slices = {}
+    for particle, case in config["slice_cases"].items():
+        for who in ("expert", "agent"):
+            path = os.path.join(
+                experiment,
+                case[who],
+                f"{case['scan']}_structural_properties.npz",
+            )
+            if os.path.exists(path):
+                values, extent = central_slice(path)
+                slices[f"{particle}_{who}"] = values
+                slices[f"{particle}_{who}_extent"] = np.asarray(extent)
+    np.savez_compressed(os.path.join(BCDI_DATA, "strain_slices.npz"), **slices)
+
+    # Supplementary Fig. 3 (a, b): rocking-angle planes of two states.
+    peaks = {}
+    for state in ("low", "high"):
+        path = os.path.join(experiment, config["peak_inputs"][state])
+        peaks[state], peaks[f"{state}_max"] = peak_plane(path)
+    np.savez_compressed(os.path.join(BCDI_DATA, "peak_planes.npz"), **peaks)
+
+    # (c) peak asymmetry of every final scan, and whether its support was
+    # its own (free) or taken from another scan of the same particle.
+    free = config["free_support_scans"]
+    free_strained = {
+        tuple(x) for key in ("strong", "moderate") for x in free[key]
+    }
+    twinned_shared = {tuple(x) for x in free["twinned_except"]}
+    frames = []
+    for particle in PARTICLES:
+        name = config["tables"][particle]
+        history = pd.read_csv(os.path.join(summary, f"{name}_history.csv"))
+        scans = zip(history["folder"], history["scan"].astype(int))
+        # Free support only for the reference scans of the strained
+        # particles and for most scans of the twinned particle.
+        if particle == "twinned":
+            shared = [scan in twinned_shared for scan in scans]
+        else:
+            shared = [scan not in free_strained for scan in scans]
+        history["particle"] = particle
+        history["shared_support"] = shared
+        frames.append(
+            history[["particle", "folder", "scan", "A", "shared_support"]]
+        )
+    tables["peak_asymmetry.csv"] = pd.concat(frames, ignore_index=True)
+
+    # (l, m) every run of the two states: free LLK, support size and
+    # distance to the expert's object, without the runs at the box edge.
+    runs = pd.read_csv(os.path.join(evaluation, "runs_vs_david.csv"))
+    states = {config["low_state"]: "low", config["high_state"]: "high"}
+    runs = runs[~runs["edge"] & runs["folder"].isin(states)].copy()
+    runs["state"] = runs["folder"].map(states)
+    runs = runs.rename(columns={"R_david": "R_expert"})
+    tables["runs_vs_expert.csv"] = runs[
+        ["state", "folder", "scan", "run", "nsup", "llkf", "R_expert"]
+    ]
+
+    # Experiment folder names are not published: each becomes a neutral
+    # dataset label, numbered in the sorted order of the folder names (so
+    # that every table sorts and joins as before).
+    folders = sorted(set().union(*(t["folder"] for t in tables.values())))
+    labels = {folder: f"D{k + 1:02d}" for k, folder in enumerate(folders)}
+    for name, table in tables.items():
+        table = table.assign(folder=table["folder"].map(labels))
+        table = table.rename(columns={"folder": "dataset"})
+        table.to_csv(os.path.join(BCDI_DATA, name), index=False)
+
+    # (d-k) amplitude and strain slices of four reconstructions. The
+    # agent's objects are cut at 0.20 of the maximum amplitude, the level
+    # at which the correct one has the expert's volume; the automatic level
+    # (0.45) cut the weak, strained edge. The expert's object keeps its
+    # own surface.
+    cuts = {}
+    for key in HARD_CASE_KEYS:
+        obj = load_object(os.path.join(experiment, config["hard_case"][key]))
+        level = None if key == "expert" else 0.20
+        for quantity in ("amplitude", "het_strain"):
+            values, extent = object_slice(obj, quantity, level=level)
+            cuts[f"{key}_{quantity}"] = values
+            cuts[f"{key}_{quantity}_extent"] = np.asarray(extent)
+    np.savez_compressed(
+        os.path.join(BCDI_DATA, "hard_case_slices.npz"), **cuts
+    )
 
 
 # ------------------------------------------------------------------
@@ -1535,11 +1905,12 @@ def extract_ptycho_data(toolkit=None):
     """
     import sys
 
-    sys.path.insert(0, toolkit or CONFIG["toolkit"])
+    settings = load_config()
+    sys.path.insert(0, toolkit or settings["toolkit"])
     from ptycho import compare
     from ptycho import figures as ptycho_figures
 
-    config = CONFIG["ptycho"]
+    config = settings["ptycho"]
     os.makedirs(PTYCHO_DATA, exist_ok=True)
     fwhm_h, fwhm_v = (value * 1e-9 for value in config["probe_fwhm_nm"])
     acquisition = ptycho_figures.acquisition_table(
