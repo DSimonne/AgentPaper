@@ -8,7 +8,10 @@ expert-corrected rules into skills over existing analysis packages.
 
 | path | content |
 |---|---|
-| `skills/` | the twenty skills the agent wrote from its supervised analyses (BCDI, Bragg ptychography, SXDM, DFXM, beamtime piloting), in the Agent Skills format, ready to copy into `~/.claude/skills/` (see `skills/README.md`; they may be updated) |
 | `latex/` | LaTeX manuscript, supplementary information, bibliography, figures notebook (see `latex/README.md`) |
+
+The skills, runners and shared code described in the paper are not copied here: they are maintained in the beamline toolkit,
+<https://gitlab.esrf.fr/simonne/id01-agents-toolkit>, and the version described in the paper is its tag
+`paper-npj-2026-12-17`.
 
 The repository is released under the MIT licence (`LICENSE`).
