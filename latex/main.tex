@@ -45,7 +45,7 @@
 \noindent
 Coherent X-ray diffraction imaging techniques map strain inside crystals with nanometer spatial resolution, but analyses rely on expert-guided non-convex phase retrieval procedures, where each dataset requires careful tuning of algorithm chains and candidate solutions.
 Here we show that training supplies judgement to language-model agents, reaching expert results via skills, robust procedures distilled from supervised analyses.
-Trained at the ESRF beamline ID01, an agent reconstructs complete coherent diffraction imaging datasets in agreement with an expert, where the expert's own sequence of algorithms without per-scan decisions solved only a quarter of the strained scans.
+Trained at the ESRF beamline ID01, an agent reconstructs complete coherent diffraction imaging datasets, where the expert's own sequence of algorithms without per-scan decisions solved only a quarter of the strained scans.
 A fresh agent given only the skills repeated the analysis from scratch and, on the scans it solved, matched the expert's fine-tuned results nearly as closely as the trained agent, with 14.6 GPU-hours against 112 for the whole training analysis.
 The agent now runs for the beamline's users, and their feedback extends its skills.
 \end{abstract}
@@ -64,7 +64,7 @@ The right choices depend on the sample and measurement, so a fixed pipeline cann
 In practice, experts trained over years still provide guidelines for complex datasets, often days or weeks after the beamtime, when the result can no longer change what is measured, which hinders community growth.
 
 Language-model agents take decisions of this kind.
-They run data analysis pipelines, inspect its results, including images, and change strategy, therefore increasing the qualitative output of coherent diffraction imaging beamlines, but only if properly trained.
+They run data analysis pipelines, inspect its results, including images, and change strategy, potentially increasing the qualitative output of coherent diffraction imaging beamlines, but only if properly trained.
 At light sources, agents have operated an X-ray nanoprobe and learned on the job\cite{vriza2025}, automated microscopy workflows with vision-language models\cite{du2026eaa}, run accelerator experiments\cite{hellert2025} and tuned ptychographic reconstructions\cite{yin2024pear,yin2026evolve}.
 Deployment at user facilities is now being organised\cite{du2026deploy}, with agents that control instruments or run well-conditioned reconstructions.
 Whether a general-purpose agent can act as a solver of the non-convex inverse problems of coherent diffraction imaging, to the standard of an expert, and what it needs to do so, has not been tested.
@@ -119,7 +119,7 @@ Treating every file alike also exposed errors that are easily missed by hand, su
 Strongly strained crystals are most challenging as their Bragg peaks lose centro-symmetry\cite{minkevich2008}, and support-based phase retrieval is less successful when the phase extends beyond $\pm\pi/2$\cite{newton2010}, as it does in most of our scans.
 Moreover, as algorithm chains rely on updating the support by thresholding the amplitude of the current estimate (shrink-wrap \cite{marchesini2003}), strong phase gradients make this worse, the amplitude there is low, so the threshold cuts those regions out of the support and the object shrinks to a smaller or sheet-like shape that still fits the measured intensities.
 The expert's own sequence of algorithms, applied to every scan of the two strained crystals without his per-scan supports and thresholds, matched his reconstructions on only 6 of 24 scans (25\%; Methods).
-On the most strained states, the agent's first recipe converged to compact objects four times too small that fitted the data as well as the correct ones, a typical error of phase retrieval pipelines, that while correct numerically are nonsensical physically, and only caught by experts in the most intricate cases (e.g. by prior knowledge based upon sample preparation).
+On the most strained states, the agent's first recipe converged to compact objects four times too small that fitted the data as well as the correct ones, a typical error of phase retrieval pipelines, that while correct numerically are nonsensical physically, and only caught by experts in the most intricate cases (e.g. by prior knowledge based upon sample preparation, or careful comparison with the diffraction pattern).
 Recent metrics such as the log-likelihood of the data (LLK)\cite{favrenicolin2020}, even in its free form evaluated on pixels excluded from phasing, was unrelated to the distance from the expert's object solution (Supplementary Fig. 3).
 
 The skills replace this blind spot with physical criteria that are typically caught by expert review.
