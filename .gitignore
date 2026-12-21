@@ -23,3 +23,5 @@ talks/*/render/
 NewCorrections.txt
 main_SL-1.pdf
 PaperCorrections.pdf
+# Review material kept locally (comments, co-author drafts, referee reports)
+reviews/
