@@ -44,34 +44,35 @@
 \begin{abstract}
 \noindent
 Coherent X-ray diffraction imaging techniques map strain inside crystals with nanometer spatial resolution, but analysis rely on expert-guided non-convex phase retrieval procedures, where each dataset requires careful tuning of algorithm chains and candidate solutions.
-Here we show that training supplies judgement to language-model agents, reaching expert quality via skills, robust procedures distilled from supervised analyses.
-Trained at the ESRF beamline ID01, an agent reconstructs complete coherent diffraction imaging datasets in agreement with an expert, where the expert's algorithms without his per-scan decisions solved only 20\% of the scans.
-A fresh agent given only the skills repeated the analysis blind and, on the scans it solved, matched the expert's fine-tuned results nearly as closely at an eighth of the first analysis's computing cost.
+Here we show that training supplies judgement to language-model agents, reaching expert results via skills, robust procedures distilled from supervised analyses.
+Trained at the ESRF beamline ID01, an agent reconstructs complete coherent diffraction imaging datasets in agreement with experts, where typical algorithms without per-scan decisions solved only 20\% of the scans.
+A fresh agent given only the skills repeated the analysis from scratch and, on the scans it solved, matched expert's fine-tuned results nearly as closely at an eighth of the first analysis's computing cost.
 The agent now runs for the beamline's users, and their feedback extends its skills.
 \end{abstract}
 
 % ---------------------------------------------------------------- Introduction
 Fourth-generation synchrotrons deliver high fluence coherent X-ray beams, which allow nanodiffraction beamlines such as ID01 at the ESRF to image strain, lattice tilt and structure inside crystals at high spatial and strain resolution\cite{leake2019,richard2023}.
-Bragg coherent diffraction imaging (BCDI) recovers the three-dimensional displacement field of a crystal from the intensity around one Bragg reflection\cite{robinson2009,pfeifer2006,miao1999}.
+Bragg coherent diffraction imaging (BCDI) recovers the three-dimensional displacement field of a crystal from the intensity around Bragg reflections\cite{robinson2009,pfeifer2006,miao1999}.
 Bragg ptychography extends it to larger crystals by scanning the beam\cite{chamard2015,hruszkewycz2017,li2021bp}.
 Scanning X-ray diffraction microscopy (SXDM) and dark-field X-ray microscopy (DFXM) map strain and tilt directly from the measured intensities\cite{chahine2014,simons2015,zhou2025}, completing the set of diffraction imaging techniques at ID01 by providing larger fields of view or surface sensitivity.
 
-The coherent techniques rest on phase retrieval, an inverse problem without a unique numerical answer.
+The coherent techniques rest on phase retrieval, a non-convex inverse problem in which real-space constraints steer the solution towards the correct answer, without guaranteeing that iterative algorithms reach it.
 Today, the use of iterative algorithms is well established\cite{fienup1982,luke2005,marchesini2003}, and optimised to run in minutes on graphics processors\cite{pynx}.
 Neural networks\cite{cherukara2018,wu2021,yao2022,masto2025cnn} and automatic differentiation\cite{maddali2023,masto2026convexad} offer fast alternatives while packages from several research facilities cover the pipeline from detector frames to strain\cite{pynx,cdiutils,bonsu,cohere,pycxim,gwaihir}.
 However, a reconstruction remains a multi-parameter problem highly tuned for each dataset: e.g., which support to trust, which of many candidate solutions is correct, and what to do when a recipe fails.
 The right choices depend on the sample and measurement, so a fixed pipeline cannot make them in advance.
 In practice, experts trained over years still provide guidelines for complex datasets, often days or weeks after the beamtime, when the result can no longer change what is measured, which hinders community growth.
 
-Language-model agents take decisions of this kind: they run software, inspect its output, including images, and change strategy.
-At light sources, agents have operated an X-ray nanoprobe and learnt on the job\cite{vriza2025}, automated microscopy workflows with vision-language models\cite{du2026eaa}, run accelerator experiments\cite{hellert2025} and tuned ptychographic reconstructions\cite{yin2024pear,yin2026evolve}.
+Language-model agents take decisions of this kind.
+They run data analysis pipelines, inspect its results, including images, and change strategy, therefore increasing the qualitative output of coherent diffraction imaging beamlines, but only if properly trained.
+At light sources, agents have operated an X-ray nanoprobe and learned on the job\cite{vriza2025}, automated microscopy workflows with vision-language models\cite{du2026eaa}, run accelerator experiments\cite{hellert2025} and tuned ptychographic reconstructions\cite{yin2024pear,yin2026evolve}.
 Deployment at user facilities is now being organised\cite{du2026deploy}, agents control instruments or well-conditioned reconstructions.
 Whether a general-purpose agent can act as a solver of the non-convex inverse problems of coherent diffraction imaging, to the standard of an expert, and what it needs to do so, has not been tested.
 Expert knowledge can be given to an agent as skills, folders of instructions and scripts that it loads when a task requires them\cite{anthropic2025skills}, and skill libraries are being written for research\cite{kassis2026skills,deng2026atomistic}.
 
 In this work, we show that training makes an agent reliable for coherent diffraction data analysis.
-In SXDM and DFXM, the maps follow from the intensities, and errors can be caught by checks against the data.
-In Bragg ptychography, the overlap of beam positions constrains the solution, and the open questions are first those of acquisition.
+In SXDM and DFXM, the real space maps directly follow from reciprocal space intensities, and errors can be caught by checks against the data \cite{garriga2023darfix}.
+In Bragg ptychography, the overlap of beam positions constrains the solution, and today the open questions are first those of acquisition \cite{li2026sparse}.
 BCDI rests on a single diffraction pattern, and part of what a correct reconstruction needs, such as the orientation, shape, homogeneity of the crystal, can be difficult to infer from highly strained datasets, typically requiring an expert's decisions.
 We show that a trained agent reconstructs complete BCDI experiments in agreement with an expert, including strongly strained states on which a fixed recipe fails.
 A fresh agent equipped only with the skills reproduces this analysis blind at a fraction of the cost.
@@ -81,21 +82,21 @@ Today, such agents help pilot data collection and analyse data during the beamti
 \section*{Results}
 
 \subsection*{Skills carry the judgement that packages lack}
-The agent is a language model (Claude Opus 5.5, Anthropic) in Claude Code, an environment in which the model executes shell commands, reads and edits files, looks at images and submits jobs to the ESRF computing cluster (Fig.~\ref{fig:schematic}; Methods).
-It writes only in its own folders, and does not control the instrument: it prepares commands that the scientist runs.
-A package states what an operation does; a skill states when to use it, in which order, and how to tell that it has failed (Supplementary Table~1, Supplementary Note~1).
+The agent was set using a language model (Claude Opus 5.5, Anthropic) in Claude Code, an environment in which the model executes shell commands, reads and edits files, looks at images and submits jobs to the ESRF computing cluster (Fig. \ref{fig:schematic}; Methods).
+In order to avoid conflicts between multiple instances, each user's agents only writes only in its own folders, and does not control the instrument but rather suggests commands that the scientist runs.
+A package states what an operation does; a skill states when to use it, in which order, and most importantly how to tell that it has failed (Supplementary Table~1, Supplementary Note~1).
 Today, the ID01 Agent toolkit covers BCDI, Bragg ptychography, SXDM, DFXM and the piloting of a beamtime.
 
-The skills were learnt while the agent analysed experimental datasets and presented its results to scientists.
-Each correction was recorded with its reason in the agent's logbook, and---once an analysis was complete---its rules were condensed into skills (Fig.~\ref{fig:schematic}c).
-Around the skills, the toolkit provides runners: scripts that take a scan from raw frames to a post-processed object as dependent cluster jobs, record every parameter and figure of merit, and can be rerun unchanged.
-The agent tests what it changes: new code passes unit and regression tests on the cluster before it is used.
-The code that writes commands for the instrument is tested against a mock of the control-system session (Methods).
+The skills were learned while the agent analysed experimental datasets, and presented its results to scientists.
+Each correction was recorded with its reason in the agent's logbook, and---once an analysis was complete---its rules were condensed into skills (Fig. \ref{fig:schematic}c).
+Around the skills, the toolkit provides runners, scripts that take a scan from raw frames to a post-processed object as dependent cluster jobs, record every parameter and figure of merit, and can be rerun unchanged.
+All commands that are run on a dataset are logged for data analysis reproducibility.
+The agent also tests what it changes, new code passes unit and regression tests on the cluster before it is used, code that writes commands for the instrument is tested against a mock of the control-system session (Methods).
 
 \begin{figure}[!tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_schematic.pdf}
-\caption{\textbf{A trained agent for coherent diffraction analysis.} \textbf{a}, Three orthogonal planes through the measured Bragg peak of a strongly strained nanocrystal, with $\Delta q$ measured from the peak maximum ($z$ vertical); pixels below about 30 photons are transparent. \textbf{b}, Surface of the crystal reconstructed by the agent from these data, coloured by heterogeneous strain. \textbf{c}, The packages of each technique, the skills that state when and how to use them, and the agent's loop on the computing cluster. The scientist or user looks at the agent's figures; corrections are written in the logbook and, after review, into the skills.}
+\caption{\textbf{A trained agent for coherent diffraction analysis.} \textbf{a}, Three orthogonal planes through the measured Bragg peak of a strongly strained nanocrystal, with $\Delta q$ measured from the peak maximum ($z$ vertical). \textbf{b}, Surface of the crystal reconstructed by the agent from these data, coloured by heterogeneous strain. \textbf{c}, The packages of each technique, the skills that state when and how to use them, and the agent's loop on the computing cluster. The scientist or user looks at the agent's figures; corrections are written in the logbook and, after review, into the skills.}
 \label{fig:schematic}
 \end{figure}
 
@@ -104,7 +105,7 @@ The training session is based on scans of three dewetted nanocrystals, named by 
 From raw detector frames, the agent calibrated the geometry, removed detector gaps and parasitic peaks, phased every scan, selected and combined runs, and computed displacement and strain with the same packages as the expert\cite{pynx,cdiutils}.
 The expert's results evaluated the agent's and never entered its reconstructions (Methods).
 
-On the scans with a final expert reconstruction, the supports agree with a median Dice coefficient (twice the common volume divided by the sum of the two volumes) of 0.97 and the heterogeneous strain fields with a median voxel-wise Pearson correlation of 0.93 (Fig.~\ref{fig:comparison}).
+On the scans with a final expert reconstruction, the supports agree with a median Dice coefficient (twice the common volume divided by the sum of the two volumes) of 0.97 and the heterogeneous strain fields with a median voxel-wise Pearson correlation of 0.93 (Fig. \ref{fig:comparison}).
 Treating every file alike also exposed errors that are easily missed by hand, such as a placeholder detector distance in early data files.
 
 \begin{figure}[!tbp]
@@ -115,18 +116,23 @@ Treating every file alike also exposed errors that are easily missed by hand, su
 \end{figure}
 
 \subsection*{Physical criteria and expert priors solve the strongly strained states}
-Strongly strained crystals are most challenging as their Bragg peaks lose centrosymmetry\cite{minkevich2008}, and iterative phase retrieval stagnates when the phase spans more than about $\pm\pi/2$\cite{newton2010}.
+Strongly strained crystals are most challenging as their Bragg peaks lose centro-symmetry\cite{minkevich2008}, and iterative phase retrieval stagnates when the phase spans more than about $\pm\pi/2$\cite{newton2010}.
+Moreover, as algorithm chains rely on updating the support by thresholding the amplitude of the current estimate (shrink-wrap \cite{marchesini2003}), strong phase gradients make this worse, the amplitude there is low, so the threshold cuts those regions out of the support and the object shrinks to a smaller or sheet-like shape that still fits the measured intensities.
 The expert's own sequence of algorithms, applied to every scan without his per-scan supports and thresholds, matched his reconstructions on only 20\% of the scans.
-On the most strained states, the agent's first recipe converged to compact objects four times too small that fitted the data as well as the correct ones.
-The log-likelihood of the data (LLK)\cite{favrenicolin2020}, even in its free form evaluated on pixels excluded from phasing, was unrelated to the distance from the expert's object (Supplementary Fig.~3).
+On the most strained states, the agent's first recipe converged to compact objects four times too small that fitted the data as well as the correct ones, a typical error of phase retrieval pipelines, that while correct numerically are nonsensical physically, and only caught by experts in the most intricate cases (e.g. by prior knowledge based upon sample preparation).
+Recent metrics such as the log-likelihood of the data (LLK)\cite{favrenicolin2020}, even in its free form evaluated on pixels excluded from phasing, was unrelated to the distance from the expert's object solution (Supplementary Fig. 3).
 
-The skills replace this blind spot with physical criteria that are typically caught by expert review: the size of the support, its solidity (the fraction of its convex hull that it fills, which drops when shrink-wrap carves the object), the agreement between the autocorrelation of the object and the Fourier transform of the data, and the consistency of shapes along a series.
+The skills replace this blind spot with physical criteria that are typically caught by expert review.
+The size of the support, its solidity (the fraction of its convex hull that it fills, which drops when shrink-wrap carves the object), the agreement between the autocorrelation of the object and the Fourier transform of the data, and the consistency of shapes along a series.
 A rejection sends the agent to a new strategy, which learned skills aim to make more robust over time.
-What the data could not supply came from the expert (Table~\ref{tab:learning}): dewetted crystals have their large interface facet at the bottom, which fixes the twin-image ambiguity, faceted crystals have convex supports, and the gap inside the twinned crystal is physical.
+The data alone did not suffice, and additional advice came from the expert (Table~\ref{tab:learning}).
+Dewetted crystals have their large interface facet at the bottom, which breaks the centro-symmetry of the shape and so selects the object over its conjugate twin.
+Faceted crystals have convex supports, and the gap inside the twinned crystal is physical.
 The expert also showed what a good reconstruction looks like, a homogeneous modulus with sharp facets, and the agent judges its candidate objects from their images as well as from numbers.
-With these priors, the agent outlined each strained scan of the training campaign with ConvexAD\cite{masto2026convexad}, an automatic-differentiation method for convex particles, with detector gaps excluded from its loss\cite{masto2024gaps}, and kept the convex hull as a fixed support for phase retrieval.
-Without information from other scans or from the expert, this gave the expected object on 22 of the 25 strained scans, with a better fit to the data than the agent's earlier reconstructions, which had shared one support along each series; these ConvexAD-based reconstructions are the training campaign's finals for 21 scans (Fig.~\ref{fig:comparison}; Methods).
-The decisive steps of this learning took place within the first 22 hours of the agent's working time (Supplementary Fig.~1).
+With these priors, the agent outlined each strained scan of the training campaign with \texttt{ConvexAD}\cite{masto2026convexad}, an automatic-differentiation method for convex particles, with detector gaps excluded from its loss\cite{masto2024gaps}, and kept the convex hull as an initial support for phase retrieval.
+Without information from other scans or from the expert, this gave the expected object on 22 of the 25 strained scans, with a better fit to the data than the agent's earlier reconstructions, which had shared one support along each series.
+The \texttt{ConvexAD}-based reconstructions are the training campaign's final results for 21 scans (Fig. \ref{fig:comparison}; Methods).
+The decisive steps of this learning took place within the first 22 hours of the agent's working time (Supplementary Fig. 1).
 
 \begin{table}[!tbp]
 \centering\small
@@ -149,16 +155,20 @@ Masking & Detector gaps cause artefacts in every method\cite{masto2024gaps}; a n
 \subsection*{A fresh agent with only the skills repeats the analysis blind}
 A new agent was started with the trained skills and toolkit directives.
 It was given the raw data and experimental logbook, and barred from the expert's results, the earlier analysis and the logbooks and memory of the training (Methods).
-The agent worked by spawning a team: an analyst ran each step, and an independent reviewer agent checked the evidence at three review points before the next step could start.
+The agent worked by spawning a team.
+An analyst agent ran each step, and an independent reviewer agent, which saw only the evidence (figures, tables and parameters), checked it at three review points, after the inventory and preprocessing of the data (detector geometry, centring, masks), after phasing, and after the final reconstructions.
+The reviewer agent either passed the step, returned it for fixes or put a question to the scientist before the next step could start.
 
-On the 35 scans that were solved, and for which an expert reconstruction exists, the blind agent matches the expert with a median Dice coefficient of 0.96 and a strain correlation of 0.95, against 0.97 and 0.95 for the training campaign (the supervised analysis described above, on the same scans; Fig.~\ref{fig:blind}a,b).
+
+On the 35 scans that were solved, and for which an expert reconstruction exists, the blind agent matches the expert with a median Dice coefficient of 0.96 and a strain correlation of 0.95, against 0.97 and 0.95 for the training campaign (the supervised analysis described above, on the same scans; Fig. \ref{fig:blind}a,b).
 It used 14.6 GPU-hours, against 112 for the training campaign.
-A flag marks a reconstruction that the agent accepts with something to check, and flags are of three kinds (Fig.~\ref{fig:blind}).
+A flag marks a reconstruction that the agent accepts with something to check, and flags are of three kinds (Fig. \ref{fig:blind}).
 The first is a change of phasing route, which highlights the robustness of the skills.
 On the strongly strained crystal, free phasing collapsed into thin sheets on 12 of its 14 scans.
 On two scans, a minority of runs (2 of 16) reached a compact crystal, and these two independent solutions agree with each other (Dice 0.96 after twin alignment).
 The agent therefore started each remaining scan from this shape and let the support evolve freely.
 This gave the same compact crystal on eight more scans, with the object extending beyond its starting support; on the six scans started from each of the two shapes in turn, the result did not depend on the start (median Dice 0.97--0.99), and on one scan, free phasing without a starting shape reached the same object (Dice 0.98).
+
 These ten reconstructions are flagged mainly because their shape relies on a support prior, a route also used by experts for series of strained crystals\cite{pavlov2018,ulvestad2016}.
 Their strain correlates with the expert's slightly better than the training campaign's (median 0.90 against 0.88), at a lower support overlap (0.95 against 0.97).
 The second kind is a data flag: two scans were measured above the linear range of the detector, and masking the affected voxels did not improve them.
@@ -172,29 +182,30 @@ Without the expert's input it recovered the twin lamella of the twinned crystal,
 \begin{figure}[!tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig5_blind_rerun.pdf}
-\caption{\textbf{A fresh agent with only the skills, blind to every earlier result.} \textbf{a}, Support overlap (Dice coefficient) and \textbf{b}, Pearson correlation of the heterogeneous strain with the expert's reconstructions, on the agent's 10~nm grid, for the 35 scans that the blind agent solved and the expert finalised, sorted within each crystal. Coloured, blind agent: filled circles, reconstructions without flag; squares, the strained-crystal route: the two scans that gave the crystal's own shape and the scans started from it; open circles, data or quality flag. Grey, the training campaign on the same scans.}
+\caption{\textbf{A fresh agent with only the skills, blind to every earlier result.} \textbf{a}, Support overlap (Dice coefficient) and \textbf{b}, Pearson correlation of the heterogeneous strain with the expert's reconstructions, on the agent's 10~nm grid, for the 35 scans that the blind agent solved and the expert finalised, sorted within each crystal. Coloured, blind agent: filled circles, reconstructions without flag; squares, the strained-crystal route: the two scans that gave the crystal's own shape and the scans started from it; open circles, data or quality flag. Grey, the training campaign on the same scans. Five scans were not reconstructed and left outside.}
 \label{fig:blind}
 \end{figure}
 
 \subsection*{Analysis keeps pace with the measurement}
 During experiments, a watcher now reads the metadata of new data file, recognises e.g. BCDI measurements (completed rocking scans), assigns each to a crystal from the position of the sample stage and submits the runners (Methods).
 Reconstructions are available within minutes of acquisition, in time to help pilot the experimental strategy.
-Unlike a script, the agent looks at each dataset: it reports a split rocking curve, a hot detector pixel or a scan it cannot assign.
+Unlike a script, the agent looks at each dataset and reports e.g. a split rocking curve, a hot detector pixel or a scan it cannot assign.
 It also alerts the scientist when a reconstruction fails, and suggests what to try next.
 Before the measurement, it prepares the work at the instrument, ranking candidate crystals in diffraction maps, fitting the centre of rotation and writing the alignment script, whose code is tested against a mock of the control system.
-This results in a more effective use of the beamtime, with expected long term gains not only in data collection quality but in experimental difficulty and thus in scientific impact.
+This results in a more effective use of the beamtime, with expected long term gains not only in data collection quality but in experimental feasibility and thus in scientific impact.
 
 When asked, the agent phases interactively, as users do in graphical interfaces\cite{gwaihir}, removing the need for a human to watch every iteration, and enabling finer control of phase retrieval parameters than a fixed script.
 It keeps one object on a graphics processor, applies a short chain of operators, looks at the amplitude and phase of the intermediate object, its fit to the data and the likelihoods, and chooses the next chain.
 Phase retrieval thus becomes an experiment that the agent observes and reasons about, rather than a batch job judged only at its end.
-In this way, it saw that most random starts converged to a dense core inside a weak halo with an LLK similar to that of the correct, homogeneous object, a failure that no end-point metric reveals.
+This approach was impossible before large language models, that excel at improving their knowledge from text-based output. 
+In this way, the agent realised that most random starts converged to a dense core inside a weak halo with an LLK similar to that of the correct, homogeneous object, a failure that no end-point metric reveals.
 It then kept only the starts whose modulus filled the support after the first block of cycles, with a threshold set for each scan from its own traces, and added to \texttt{PyNX} a phase-preserving smoothing of the modulus, applied during phasing.
 The weight of the first mode then rose on four of five scans (from 0.89--0.96 to 0.96--0.98) and was unchanged on the fifth, with unchanged strain (Supplementary Note~2).
 Watching the likelihood itself, it also found that the value computed after a point-spread function had been set omitted the scale factor of the Fourier transform.
 The agent thus contributes to code development: it proposes changes on branches of the packages, which the developers validate, review and merge.
 
 \subsection*{The skills transfer to new instruments, techniques and users}
-Skills learnt on one experiment matter only if they can be generalised and carried over.
+Skills learned on one experiment matter only if they can be generalised and carried over.
 When asked to analyse BCDI data from another synchrotron, with a different diffractometer, detector and file format and no reference analysis, the agent wrote the loader and the calibration, phased all 25 scans and delivered a slide deck within three hours, validating nine scans by its own criteria and stating why it rejected the others; after review of the deck, 14 were validated (Methods).
 The diagnosis, figures of merit and fallbacks of the BCDI skills applied unchanged; only the description of the instrument had to be written.
 
@@ -205,10 +216,10 @@ The agent has since run for users of the beamline on experiments outside the tra
 In each case the general procedures carried over; what was missing was knowledge of the instrument, which the users supplied during the beamtime and which enters the skills through the feedback loop described below.
 
 \subsection*{Users run their own agent, and its feedback improves the skills}
-Users of ID01 start the agent with one command from their own account (Fig.~\ref{fig:deployment}).
+Users of ID01 start the agent with one command from their own account (Fig. \ref{fig:deployment}).
 It runs in a sandbox in which it reads the raw data and submits cluster jobs, but writes only in the user's folders (Methods).
 The skills are those of the current release of the beamline toolkit, kept under version control by the beamline staff.
-During the beamtime, the agent writes in a feedback file what could serve later experiments: a procedure that had to change, a missing check, a problem with the environment.
+During the beamtime, the agent writes in a feedback file what serves later experiments by correcting a procedure that had to change, a missing check, or a problem with the environment.
 After the beamtime the feedback is reviewed, and general rules enter the skills of the next release; nothing specific to a user's samples or experiments does.
 The agent toolkit can also be exported to help users analyse data after the beamtime, and to other beamlines and facilities.
 It can also help design new experiment by providing advice on the beamline's capabilities and operation.
@@ -222,9 +233,9 @@ It can also help design new experiment by providing advice on the beamline's cap
 
 % ------------------------------------------------------------------ Discussion
 \section*{Discussion}
-For coherent diffraction, the limit of automated analysis has not been the speed of phase retrieval but the judgement around it: recognising that a likelihood accepts a wrong object, that a support has carved the crystal.
+For coherent diffraction imaging, the limit of automated analysis is partly the judgement around it successful phase retrieval, i.e. recognising that a likelihood accepts a wrong object, that a support has carved the crystal.
 This judgement is not in the packages: the expert's own sequence of algorithms, without his per-scan decisions, solved only 20\% of the scans.
-Training it on real analyses, with an expert correcting its figures, made it match the expert across a whole experiment, and the blind repetition shows that what was learnt lives in the skills, not in one session: a new agent applied it to raw data and, on the scans it solved, matched the expert nearly as closely at an eighth of the first analysis's computing cost, while finding what the training had missed.
+Training it on real analyses, with an expert correcting its figures, made it match the expert across a whole experiment, and the blind repetition shows that what was learned lives in the skills, not in one session: a new agent applied it to raw data and, on the scans it solved, matched the expert nearly as closely at an eighth of the first analysis's computing cost, while finding what the training had missed.
 Training agents at synchrotrons is thus a way to capture and transfer expert knowledge, and to make it available to users during beamtime.
 Where errors can be checked against the data, as in SXDM and DFXM, skills mostly encode corrections and checks; where the data do not determine the answer, as in BCDI, they must also carry the expert's priors on shape, orientation and defects.
 
@@ -265,7 +276,7 @@ Detector gaps were masked in every method, and neighbouring peaks were removed b
 The default recipe used about 30 runs of hybrid input--output (HIO), relaxed averaged alternating reflections (RAAR) and error reduction (ER) with shrink-wrap and a refined point-spread function; the best runs by amplitude homogeneity were combined by mode decomposition.
 A result was accepted if the first mode weight exceeded 0.95, the retained runs agreed, the solidity of the support was at least 0.85 (0.80 for the twinned crystal) and its shape agreed with the crystal's other scans.
 Solidity is 0.88--0.99 for correct supports of these faceted crystals and 0.63--0.75 when shrink-wrap carved the object.
-For the strained crystals, reconstructions from a support shared along each series\cite{pavlov2018,ulvestad2016} were replaced by reconstructions from each scan's own outline: ConvexAD\cite{masto2026convexad} with gaps masked in its loss, its support-size weight on the plateau where the outline no longer depends on it, and the convex hull, dilated by three voxels, kept fixed for 40 random starts.
+For the strained crystals, reconstructions from a support shared along each series\cite{pavlov2018,ulvestad2016} were replaced by reconstructions from each scan's own outline: \texttt{ConvexAD}\cite{masto2026convexad} with gaps masked in its loss, its support-size weight on the plateau where the outline no longer depends on it, and the convex hull, dilated by three voxels, kept fixed for 40 random starts.
 The best run reproduced the earlier object (support overlap 0.92--0.98) on 22 of the 25 scans and fitted the data better on all 25 (Poisson likelihood, median 7.4\%); it replaced the earlier reconstruction on 21 scans.
 Final reconstructions were chosen from the agent's own criteria, never from the comparison with the expert.
 
