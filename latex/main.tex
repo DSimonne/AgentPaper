@@ -177,7 +177,7 @@ The reviewer sent every step back at least once, for a neighbour's peak left unm
 
 The blind agent also carries out sanity checks on what it was given.
 It fitted the detector geometry to the direct-beam scans and found distances 1.4--1.7\% shorter than those recorded by the control system, which sets the voxel size in the detector plane.
-Without the expert's results it recovered the twin lamella of the twinned crystal, on an inclined \{111\} plane.
+Without the expert's results it recovered the planar defect of the twinned crystal, on an inclined \{111\} plane, with a phase jump of about $2\pi/3$, as expected from a stacking fault or a twin lamella thinner than the resolution.
 
 \begin{figure}[!tbp]
 \centering
@@ -296,6 +296,7 @@ It was forbidden to read the expert's results, the earlier analysis, the trainin
 An orchestrating session dispatched analyst agents for preprocessing, phasing and final post-processing, and a separate reviewer agent judged each step from its figures and tables, returning pass, fix or a question for the scientist; at most two fix rounds were allowed per step.
 The reviewer also searched each analyst's transcript for reads of forbidden paths and found none.
 The budget was 60 GPU-hours with at most four GPU jobs at once.
+The blind finals were judged by the reviewer agent only; the expert did not inspect them before the comparison.
 After all finals were fixed, the comparison with the expert and with the campaign was computed with the code of the comparison above, on the agent's 10~nm grid. Of the 43 scans, 19 were phased, 13 phased with a flag, 4 flagged, 6 not phased and 1 rejected; on the 35 comparable scans the medians were Dice 0.962 and strain correlation 0.948 against the expert (campaign 0.968 and 0.948), with a per-scan difference from the campaign of $-0.007$ (Dice) and $+0.002$ (correlation).
 Eight of the ten final reconstructions of the most strained crystal started from a support found freely on other scans of the same crystal; starting from the scan's own autocorrelation gave sheets.
 The working times of the two analyses were recorded on different clocks and are not compared; their GPU-hours are.
