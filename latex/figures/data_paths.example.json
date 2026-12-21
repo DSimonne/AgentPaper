@@ -1,5 +1,5 @@
 {
-  "_comment": "Copy to data_paths.json and fill in. experiment_dir holds the agent's results in Claude/ (summary/, eval/, logs/, history/) and the expert's in David/; other paths are relative to it; blind_rerun is the folder of the blind repetition (absolute). Only extract_bcdi_data() and extract_ptycho_data() need this file: the figures read ../data.",
+  "_comment": "Copy to data_paths.json and fill in. experiment_dir holds the agent's results in Claude/ (summary/, eval/, logs/, history/) and the expert's in David/; other paths are relative to it; blind_rerun is the folder of the blind repetition (absolute). Only extract_bcdi_data() needs this file: the figures read ../data.",
   "experiment_dir": "<...>",
   "tables": {
     "strong": "<...>",
@@ -79,7 +79,6 @@
     ]
   ],
   "_unvalidated_comment": "Scans that the agent's final tables flag as smaller than the rest of their series (not validated).",
-  "toolkit": "/path/to/the/toolkit (folder holding the ptycho module)",
   "blind_rerun": "<...>",
   "expert_dirs": {
     "strong": "<...>",
