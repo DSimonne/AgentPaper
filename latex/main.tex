@@ -118,7 +118,7 @@ Treating every file alike also exposed errors that are easily missed by hand, su
 \subsection*{Physical criteria and expert priors solve the strongly strained states}
 Strongly strained crystals are most challenging as their Bragg peaks lose centro-symmetry\cite{minkevich2008}, and support-based phase retrieval is less successful when the phase extends beyond $\pm\pi/2$\cite{newton2010}, as it does in most of our scans.
 Moreover, as algorithm chains rely on updating the support by thresholding the amplitude of the current estimate (shrink-wrap \cite{marchesini2003}), strong phase gradients make this worse, the amplitude there is low, so the threshold cuts those regions out of the support and the object shrinks to a smaller or sheet-like shape that still fits the measured intensities.
-The expert's own sequence of algorithms, applied to every scan of the two strained crystals without his per-scan supports and thresholds, matched his reconstructions on only 6 of 24 scans (25\%; Methods).
+The expert's own sequence of algorithms, applied to 24 of the 25 scans of the two strained crystals without his per-scan supports and thresholds, matched his reconstructions on only 6 of them (25\%; Methods).
 On the most strained states, the agent's first recipe converged to compact objects four times too small that fitted the data as well as the correct ones, a typical error of phase retrieval pipelines, that while correct numerically are nonsensical physically, and only caught by experts in the most intricate cases (e.g. by prior knowledge based upon sample preparation, or careful comparison with the diffraction pattern).
 Recent metrics such as the log-likelihood of the data (LLK)\cite{favrenicolin2020}, even in its free form evaluated on pixels excluded from phasing, was unrelated to the distance from the expert's object solution (Supplementary Fig. 3).
 
@@ -272,11 +272,12 @@ Code changes are made on branches of the toolkit or of the packages, checked wit
 Commands for the instrument are written as scripts by code tested against a mock of the control-system session; the scientist runs them.
 
 \subsection*{BCDI data, phasing and validation}
+The data were collected at beamline ID01 of the ESRF under proposal ID MA-6471.
 The 43 rocking scans comprise 18 of the twinned crystal, 11 of the moderately strained crystal and 14 of the strongly strained crystal.
 The phase range of the expert's final reconstructions (1st to 99th percentile of the phase inside the support) has a median of $1.2\pi$, $1.8\pi$ and $2.0\pi$ for the twinned, moderately and strongly strained crystals; only the strongly strained crystal exceeds $3\pi$ (three scans, up to $4.3\pi$), while the root-mean-square heterogeneous strain is the same for all three crystals (median 0.016--0.017\%).
 Detector gaps were masked in every method, and neighbouring peaks were removed by clustering\cite{alienclustering}.
 The default recipe used about 30 runs of hybrid input--output (HIO), relaxed averaged alternating reflections (RAAR) and error reduction (ER) with shrink-wrap and a refined point-spread function; the best runs by amplitude homogeneity were combined by mode decomposition.
-As a baseline, the expert's sequence (400 HIO, 1000 RAAR and 300 ER cycles, as in his own runs) was applied to the scans of the two strained crystals from an autocorrelation support with a fixed threshold and isosurface; a reconstruction matched the expert's if the R-factor between the two complex objects, after registration and choice of the conjugate (\texttt{PyNX} \texttt{match2}), was below 0.25, which held for 6 of the 24 scans.
+As a baseline, the expert's sequence (400 HIO, 1000 RAAR and 300 ER cycles, as in his own runs) was applied to 24 of the 25 scans of the two strained crystals from an autocorrelation support with a fixed threshold and isosurface; a reconstruction matched the expert's if the R-factor between the two complex objects, after registration and choice of the conjugate (\texttt{PyNX} \texttt{match2}), was below 0.25, which held for 6 of the 24 scans.
 A result was accepted if the first mode weight exceeded 0.95, the retained runs agreed, the solidity of the support was at least 0.85 (0.80 for the twinned crystal) and its shape agreed with the crystal's other scans.
 Solidity is 0.88--0.99 for correct supports of these faceted crystals and 0.63--0.75 when shrink-wrap carved the object.
 For the strained crystals, reconstructions from a support shared along each series were replaced by reconstructions from each scan's own outline: \texttt{ConvexAD}\cite{masto2026convexad} with gaps masked in its loss, its support-size weight on the plateau where the outline no longer depends on it, and the convex hull, dilated by three voxels, kept fixed for 40 random starts.
@@ -324,10 +325,15 @@ Claude (Anthropic) drafted the manuscript and the figures from the authors' inst
 % -------------------------------------------------------------- Statements
 \section*{Data availability}
 The BCDI data were collected at beamline ID01 of the ESRF and are available at \url{https://doi.org/10.15151/ESRF-ES-2159913919}\cite{esrfdata}, under the ESRF data policy (open after the embargo period, earlier from the corresponding author on reasonable request).
-The data and scripts behind every figure are in the paper's repository.
+The data and scripts behind every figure are available at \url{https://github.com/DSimonne/AgentPaper}.
 
 \section*{Code availability}
 The skills, runners, shared code and experiment template are maintained in the beamline toolkit, \url{https://gitlab.esrf.fr/simonne/id01-agents-toolkit}, in the open Agent Skills format; the version described here is tagged \texttt{paper-npj-2026-12-17}. It is distributed under the MIT licence. \texttt{PyNX}, \texttt{cdiutils}, \texttt{alienclustering}, \texttt{ConvexAD}, \texttt{sxdm} and \texttt{darfix} are open source.
+
+\section*{Acknowledgements}
+We acknowledge the European Synchrotron Radiation Facility (ESRF) for provision of synchrotron radiation facilities under proposal ID MA-6471 and on beamline ID01.
+This work was funded by the Faculty Startup Fund and Research Support Committee grant from the Massachusetts Institute of Technology.
+E.J. acknowledges support from the John Hardwick Career Development Chair.
 
 \section*{Author contributions}
 D.S. collected the data, designed the study, supervised the agent, analysed the results and wrote the manuscript.

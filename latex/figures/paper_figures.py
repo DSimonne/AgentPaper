@@ -723,7 +723,7 @@ CAMPAIGN_EVENTS = [
 ]
 # Validated fractions recorded in LOG.md, with the time they were reached.
 CAMPAIGN_MILESTONES = {
-    "one fixed recipe (of 32 scans)": [("2026-10-28T20:37", 6)],
+    "one fixed recipe (of 24 scans)": [("2026-10-28T20:37", 6)],
     "strained particles (of 25)": [
         ("2026-10-29T17:40", 19),
         ("2026-11-01T18:36", 22),
@@ -872,7 +872,7 @@ def figure_learning_curve():
         if end - start >= AUTONOMOUS_MIN:
             ax.axvspan(start, end, color="#e8eef6", lw=0, zorder=0)
     colours = {
-        "one fixed recipe (of 32 scans)": "0.3",
+        "one fixed recipe (of 24 scans)": "0.3",
         "strained particles (of 25)": PARTICLE_COLOURS["strong"],
         "twinned particle (of 18)": PARTICLE_COLOURS["twinned"],
     }
